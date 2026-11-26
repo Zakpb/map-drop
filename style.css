@@ -1,0 +1,140 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #edf6f3;
+  background: #0c1a20;
+  font-synthesis: none;
+  --muted: #aec1c2;
+  --line: #2d454c;
+  --accent: #f3b66c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1740px; margin: auto; padding: 0 clamp(18px, 3vw, 56px) 24px; }
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; gap: 12px; align-items: center; font-weight: 750; font-size: 1.15rem; }
+.brand-icon {
+  width: 19px;
+  height: 19px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 30% 100%, 0 70%);
+}
+a { color: var(--muted); font-size: .875rem; text-underline-offset: 4px; }
+.layout {
+  display: grid;
+  grid-template-columns: minmax(235px, 300px) minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 56px);
+  align-items: start;
+  padding-top: clamp(16px, 3vh, 32px);
+}
+.intro { padding-top: 18px; }
+.game-header {
+  margin: 0;
+  font: 650 .875rem ui-monospace, Consolas, monospace;
+  letter-spacing: .11em;
+}
+h1 {
+  margin: 14px 0 16px;
+  font-size: clamp(2.65rem, 4.8vw, 4.8rem);
+  line-height: .95;
+  letter-spacing: -.075em;
+}
+.instructions { color: var(--muted); line-height: 1.6; max-width: 27ch; }
+.progress { margin: 32px 0 24px; }
+.progress > div:first-child { display: flex; justify-content: space-between; font-size: .95rem; }
+.segments { display: flex; gap: 6px; margin-top: 12px; }
+.segments i { flex: 1; height: 5px; background: var(--line); border-radius: 5px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; color: var(--muted); font-size: .875rem; margin-bottom: 24px; }
+.controls div { display: flex; align-items: center; gap: 8px; }
+kbd { display: inline-block; padding: 4px 7px; border: 1px solid #496068; border-radius: 4px; color: #edf6f3; }
+button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #16232a;
+  background: var(--accent);
+  font: inherit;
+  font-weight: 750;
+  padding: 10px 17px;
+  cursor: pointer;
+}
+button:hover { background: #ffd098; }
+:focus-visible { outline: 2px solid #f5fcff; outline-offset: 4px; }
+.game {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #13262d;
+}
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+#activity { color: var(--accent); letter-spacing: 0; }
+#board {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: max(73vh, calc(100dvh - 200px));
+  background: radial-gradient(ellipse at 55% 60%, #1d353e, #142830);
+}
+.launch-line { stroke: #57747c; stroke-width: 1.5; stroke-dasharray: 5 8; }
+.state { fill: #29464d; stroke: #91b0af; stroke-width: 2; stroke-linejoin: round; }
+.capital-marker circle { fill: #142830; stroke: #dce8e6; stroke-width: 1.5; }
+.capital-marker path { fill: none; stroke: #dce8e6; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#labels { font: 750 27px "Segoe UI", sans-serif; text-anchor: middle; fill: #14252c; }
+#labels .capital-label { font-size: 19px; text-anchor: start; }
+#labels .landmark-label {
+  font-size: 17px;
+  fill: #13262d;
+  stroke: #edf6f3;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+#piece { stroke: #fff2da; stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 5px 7px #071116); }
+#feedback { padding: 13px 18px; border-top: 1px solid var(--line); min-height: 49px; color: #dce8e6; }
+#name-piece > path:not(.landmark-marker) { fill: #ffd277; stroke: #fff2da; stroke-width: 2; stroke-linejoin: round; }
+#name-piece .capital-marker, #name-piece .landmark-marker,
+#name-piece.capital-piece > path, #name-piece.landmark-piece > path:not(.landmark-marker) { display: none; }
+#name-piece.capital-piece .capital-marker { display: inline; }
+#name-piece.landmark-piece .landmark-marker { display: inline; }
+.landmark-marker { fill: none; stroke: #18313b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.landmark-marker[data-kind="lake"], .landmark-marker[data-kind="river"] { stroke: #075980; }
+.landmark-marker[data-kind="lake"] { fill: #6ac4eb; }
+.landmark-marker[data-kind="river"] { stroke: #3ba6d4; stroke-width: 4; }
+#landmarks .landmark-marker[data-kind="mountain"] { stroke: #aec1c2; }
+#landmarks .placed, #name-piece .landmark-marker { stroke: #fff2da; }
+#landmarks .placed[data-kind="river"], #name-piece [data-kind="river"] { stroke: #69cff8; }
+#name-piece text {
+  font: 750 30px "Segoe UI", sans-serif;
+  text-anchor: middle;
+  fill: #fff2da;
+  stroke: #0c1a20;
+  stroke-width: 6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.touch { display: none; }
+@media (max-width: 730px), (pointer: coarse) {
+  .touch { display: flex; gap: 10px; padding: 0 18px 12px; }
+  .touch button { flex: 1; touch-action: none; }
+}
+@media (max-width: 730px) {
+  .layout { grid-template-columns: 1fr; gap: 20px; }
+  .intro { padding-top: 0; }
+  h1 br { display: none; }
+  .instructions { max-width: none; margin-block: 10px; }
+  .progress { margin-block: 15px; }
+  .controls { margin-bottom: 12px; }
+}
