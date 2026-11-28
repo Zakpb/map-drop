@@ -40,23 +40,84 @@
   padding-top: 12px;
 }
 .intro { padding-top: 18px; }
-#level-menu { max-width: 1220px; margin: 0 auto; padding-top: clamp(24px, 5vh, 64px); }
-#level-menu h1 { margin-bottom: 30px; }
-#level-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+#level-menu { max-width: 1080px; margin: 0 auto; padding-top: clamp(24px, 5vh, 56px); }
+#level-menu h1 { margin: 0 0 26px; font-size: clamp(2.5rem, 5vw, 4.2rem); }
+#level-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+#level-list:empty { display: none; }
+.atlas-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 28%);
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #13262d;
+}
+.atlas-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  align-self: center;
+  background-color: #10242b;
+  background-image: linear-gradient(#afdcdd12 1px, transparent 1px), linear-gradient(90deg, #afdcdd12 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.atlas-inset { fill: #132b32; stroke: #3f5c63; stroke-width: 1.5; }
+.atlas-region { cursor: pointer; }
+.atlas-region path { fill: var(--region-color); stroke: #173139; stroke-width: 1; stroke-linejoin: round; }
+.atlas-region.is-highlighted path { filter: brightness(1.16); stroke: #f8edcc; stroke-width: 1.6; }
+.atlas-region text { fill: #13262d; text-anchor: middle; font-size: 16px; font-weight: 750; pointer-events: none; }
+.atlas-sidebar { padding: 22px 18px; border-left: 1px solid var(--line); }
+.atlas-sidebar h2 { margin: 0 0 16px; font-size: 1.3rem; }
+.atlas-region-list { display: grid; gap: 7px; }
+.atlas-region-button {
+  color: inherit;
+  background: transparent;
+  border-color: var(--line);
+  border-left: 3px solid var(--region-color);
+  padding: 0;
+  text-align: left;
+}
+.atlas-region-button:hover, .atlas-region-button.is-highlighted { background: #1d353e; }
+.atlas-region-button .atlas-caption { padding: 9px 10px; gap: 4px; border-top: 0; }
+.atlas-region-button .atlas-caption strong { font-size: .95rem; }
+@media (max-width: 670px) {
+  .atlas-menu { grid-template-columns: 1fr; }
+  .atlas-sidebar { border-left: 0; border-top: 1px solid var(--line); }
+}
 .level-card {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 8px;
+  grid-template-rows: auto 1fr;
   min-width: 0;
-  padding: 16px;
+  overflow: hidden;
+  padding: 0;
   text-align: left;
   color: inherit;
-  background: #13262d;
+  background: #152830;
   border-color: var(--line);
+  border-radius: 12px;
 }
 .level-card:hover { background: #1d353e; border-color: var(--accent); }
-.level-card svg { display: block; width: 100%; height: 116px; background: #0f2026; border-radius: 4px; }
-.level-card span { color: var(--muted); font-size: .875rem; font-weight: 400; }
+.atlas-preview {
+  display: block;
+  width: 100%;
+  height: clamp(170px, 23vh, 220px);
+  background-color: #10242b;
+  background-image: linear-gradient(#afdcdd12 1px, transparent 1px), linear-gradient(90deg, #afdcdd12 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.atlas-preview .place-boundary { stroke: #10242b; stroke-width: .8px; vector-effect: non-scaling-stroke; }
+.atlas-preview .landmark-outline { fill: #2c6275; stroke: #9fd4dd; stroke-width: .65px; vector-effect: non-scaling-stroke; }
+.atlas-preview .river-course { fill: none; stroke: #28627a; stroke-width: .9px; vector-effect: non-scaling-stroke; }
+.atlas-preview .river-casing { display: none; }
+.atlas-caption { display: grid; align-content: space-between; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.atlas-caption strong { font-size: 1.05rem; line-height: 1.25; }
+.atlas-details { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .825rem; font-weight: 500; }
+.atlas-best { color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.practice-levels { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.practice-level { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--muted); background: transparent; border-color: var(--line); }
+.practice-level:hover { color: #edf6f3; background: #1d353e; }
+.practice-level span { font-size: .825rem; font-weight: 500; }
 #back { color: var(--muted); background: transparent; border-color: var(--line); }
 #back:hover { color: #edf6f3; background: #1d353e; }
 #round-title { font-size: clamp(2rem, 3.5vw, 3.5rem); overflow-wrap: anywhere; }

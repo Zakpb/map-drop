@@ -6,6 +6,7 @@ export const gameMarkup = `
 <section id="level-menu" aria-labelledby="menu-title">
   <h1 id="menu-title">Select a level</h1>
   <div id="level-list"></div>
+  <div id="practice-levels" class="practice-levels" hidden></div>
 </section>
 <div class="layout" id="level" hidden>
   <section class="intro" aria-labelledby="round-title">

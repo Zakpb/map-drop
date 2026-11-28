@@ -1,5 +1,6 @@
 {
   "menuLast": true,
+  "menuStyle": "compact",
   "title": "Debug Board",
   "summary": "Three-state test board",
   "pieceName": "state",

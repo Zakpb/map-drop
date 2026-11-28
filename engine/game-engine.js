@@ -19,6 +19,10 @@ export function mountGame(root, rounds) {
   const levelMenu = root.querySelector('#level-menu')
   const gameView = root.querySelector('#level')
   const levelCardList = root.querySelector('#level-list')
+  const practiceLevels = root.querySelector('#practice-levels')
+  const atlasMenus = new Map()
+  const bestTimeDisplays = new Map()
+  const sessionBestTimes = new Map()
   const instructions = root.querySelector('.instructions')
   const mapSources = root.querySelector('#map-sources')
   let selectedLevelButton
@@ -446,7 +450,10 @@ export function mountGame(root, rounds) {
   }
 
   function completeRound(message) {
-    if (runStartedAtMs !== null) showScore()
+    if (runStartedAtMs !== null) {
+      showScore()
+      recordBestTime(activeRound, lastDisplayedSeconds + misses * missPenaltySeconds)
+    }
     runStartedAtMs = null
     phase = 'complete'
     clearMovement()
@@ -686,6 +693,139 @@ export function mountGame(root, rounds) {
     requestAnimationFrame(animate)
   }
 
+  function bestTimeFor(level) {
+    if (sessionBestTimes.has(level.bestTimeKey)) return sessionBestTimes.get(level.bestTimeKey)
+    try {
+      const value = window.localStorage.getItem(`map-drop:best:${level.bestTimeKey}`)
+      const seconds = Number(value)
+      if (value !== null && Number.isSafeInteger(seconds) && seconds >= 0) return seconds
+    } catch {
+      // Private or embedded sessions can still keep best times in memory.
+    }
+    return null
+  }
+
+  function showBestTime(display, seconds) {
+    display.hidden = seconds === null
+    display.textContent = seconds === null ? '' : `Best ${formatTime(seconds)}`
+  }
+
+  function recordBestTime(level, seconds) {
+    const display = bestTimeDisplays.get(level)
+    if (!display) return
+    const previousBest = bestTimeFor(level)
+    if (previousBest !== null && seconds >= previousBest) return
+    sessionBestTimes.set(level.bestTimeKey, seconds)
+    try {
+      window.localStorage.setItem(`map-drop:best:${level.bestTimeKey}`, String(seconds))
+    } catch {
+      // The current session still shows the new best.
+    }
+    showBestTime(display, seconds)
+  }
+
+  function createAtlasPreview(level) {
+    const preview = document.createElementNS(svgNamespace, 'svg')
+    preview.classList.add('atlas-preview')
+    preview.setAttribute('aria-hidden', 'true')
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
+    for (const place of level.places) {
+      for (const [x, y] of place.polygons.flat(2)) {
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x)
+        bottom = Math.max(bottom, y)
+      }
+      const outline = place.outline.cloneNode()
+      outline.style.fill = place.color
+      preview.append(outline)
+    }
+    for (const landmark of level.landmarks.filter(landmark => landmark.polygons || landmark.courses)) {
+      for (const [x, y] of landmark.polygons?.flat(2) ?? landmark.courses.flat()) {
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x)
+        bottom = Math.max(bottom, y)
+      }
+      preview.append(landmark.marker.cloneNode(true))
+    }
+    const padding = Math.max(right - left, bottom - top) * 0.075
+    preview.setAttribute('viewBox', `${left - padding} ${top - padding} ${right - left + 2 * padding} ${bottom - top + 2 * padding}`)
+    return preview
+  }
+
+  function createAtlasMenu(atlas) {
+    const section = document.createElement('section')
+    section.className = 'atlas-menu'
+    const map = document.createElementNS(svgNamespace, 'svg')
+    map.classList.add('atlas-map')
+    map.setAttribute('viewBox', '0 0 920 720')
+    map.setAttribute('aria-hidden', 'true')
+    for (const frame of atlas.insetFrames) {
+      const outline = document.createElementNS(svgNamespace, 'rect')
+      outline.classList.add('atlas-inset')
+      for (const [attribute, value] of Object.entries(frame)) outline.setAttribute(attribute, value)
+      map.append(outline)
+    }
+    const sidebar = document.createElement('div')
+    sidebar.className = 'atlas-sidebar'
+    const heading = document.createElement('h2')
+    heading.textContent = atlas.title
+    const regionList = document.createElement('div')
+    regionList.className = 'atlas-region-list'
+    sidebar.append(heading, regionList)
+    section.append(map, sidebar)
+    levelCardList.before(section)
+    return { map, regionList, regionCount: 0 }
+  }
+
+  function addAtlasRegion(level, button) {
+    const atlas = level.atlas
+    if (!atlasMenus.has(atlas)) atlasMenus.set(atlas, createAtlasMenu(atlas))
+    const menu = atlasMenus.get(atlas)
+    const colors = ['#94c9ad', '#e4ad72', '#80b8d4', '#e3bc9a', '#c5aad6', '#d9ca88']
+    const color = colors[menu.regionCount % colors.length]
+    menu.regionCount += 1
+
+    const region = document.createElementNS(svgNamespace, 'g')
+    region.classList.add('atlas-region')
+    region.style.setProperty('--region-color', color)
+    const places = level.places.map(place => atlas.placesById.get(place.id))
+    for (const place of places) {
+      const outline = document.createElementNS(svgNamespace, 'path')
+      outline.setAttribute('d', pathData(place.polygons))
+      outline.setAttribute('fill-rule', 'evenodd')
+      region.append(outline)
+    }
+    const label = document.createElementNS(svgNamespace, 'text')
+    const labelPlaces = level.places.filter(place => !place.inInset).map(place => atlas.placesById.get(place.id))
+    const anchorPlaces = labelPlaces.length ? labelPlaces : places
+    const labelPosition = anchorPlaces.reduce(([sumX, sumY], { label: [x, y] }) => [sumX + x, sumY + y], [0, 0])
+    label.setAttribute('x', labelPosition[0] / anchorPlaces.length)
+    label.setAttribute('y', labelPosition[1] / anchorPlaces.length)
+    label.textContent = level.atlasLabel ?? level.title
+    region.append(label)
+
+    button.className = 'atlas-region-button'
+    button.style.setProperty('--region-color', color)
+    const highlight = active => {
+      region.classList.toggle('is-highlighted', active)
+      button.classList.toggle('is-highlighted', active)
+    }
+    region.addEventListener('click', () => button.click())
+    for (const control of [region, button]) {
+      control.addEventListener('pointerenter', () => highlight(true))
+      control.addEventListener('pointerleave', () => highlight(false))
+    }
+    button.addEventListener('focus', () => highlight(true))
+    button.addEventListener('blur', () => highlight(false))
+    menu.map.append(region)
+    menu.regionList.append(button)
+  }
+
   window.addEventListener('keydown', event => {
     if (gameView.hidden) return
     handleCompletionKeys(event)
@@ -724,22 +864,36 @@ export function mountGame(root, rounds) {
 
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'level-card'
-    const preview = document.createElementNS(svgNamespace, 'svg')
-    preview.setAttribute('viewBox', '0 116 920 598')
-    preview.setAttribute('aria-hidden', 'true')
-    for (const place of level.places) {
-      const outline = place.outline.cloneNode()
-      outline.style.fill = place.color
-      preview.append(outline)
-    }
+    const compact = level.menuStyle === 'compact'
+    button.className = compact ? 'practice-level' : 'level-card'
     const title = document.createElement('strong')
     title.textContent = level.title
     const detail = document.createElement('span')
     detail.textContent = level.summary ?? `${level.places.length} ${level.places.length === 1 ? level.pieceName ?? 'place' : level.piecePlural ?? 'places'}`
-    button.append(preview, title, detail)
+    if (compact) {
+      button.append(title, detail)
+      practiceLevels.hidden = false
+      practiceLevels.append(button)
+    } else {
+      const caption = document.createElement('span')
+      caption.className = 'atlas-caption'
+      const details = document.createElement('span')
+      details.className = 'atlas-details'
+      const bestTime = document.createElement('span')
+      bestTime.className = 'atlas-best'
+      showBestTime(bestTime, bestTimeFor(level))
+      bestTimeDisplays.set(level, bestTime)
+      details.append(detail, bestTime)
+      caption.append(title, details)
+      if (level.atlas) {
+        button.append(caption)
+        addAtlasRegion(level, button)
+      } else {
+        button.append(createAtlasPreview(level), caption)
+        levelCardList.append(button)
+      }
+    }
     button.addEventListener('click', () => selectRound(level, button))
-    levelCardList.append(button)
   }
 
   root.querySelector('#back').addEventListener('click', () => {

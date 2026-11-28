@@ -1,5 +1,13 @@
 {
   "order": 0,
+  "atlas": {
+    "title": "United States",
+    "frame": { "x": 36, "y": 30, "width": 848, "height": 518 },
+    "insets": [
+      { "ids": ["AK"], "frame": { "x": 48, "y": 552, "width": 225, "height": 131 } },
+      { "ids": ["HI"], "frame": { "x": 312, "y": 574, "width": 156, "height": 100 } }
+    ]
+  },
   "sources": [
     {
       "label": "U.S. Atlas state boundaries",
@@ -19,6 +27,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Pacific Northwest & Northern Rockies",
+      "atlasLabel": "Northwest",
       "ids": [
         "WA",
         "OR",
@@ -75,6 +84,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "West & Southwest",
+      "atlasLabel": "West & Southwest",
       "ids": [
         "CA",
         "NV",
@@ -128,6 +138,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Midwest & Great Lakes",
+      "atlasLabel": "Midwest",
       "ids": [
         "MN",
         "IA",
@@ -152,6 +163,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Central South",
+      "atlasLabel": "Central South",
       "ids": [
         "MO",
         "AR",
@@ -171,6 +183,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Southeast & Appalachia",
+      "atlasLabel": "Southeast",
       "ids": [
         "WV",
         "VA",
@@ -190,6 +203,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Northeast",
+      "atlasLabel": "Northeast",
       "ids": [
         "NY",
         "PA",
