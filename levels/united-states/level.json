@@ -1,0 +1,215 @@
+{
+  "order": 0,
+  "sources": [
+    {
+      "label": "U.S. Atlas state boundaries",
+      "url": "https://github.com/topojson/us-atlas"
+    },
+    {
+      "label": "Natural Earth lake outlines",
+      "url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-lakes/"
+    },
+    {
+      "label": "Natural Earth river centerlines",
+      "url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/"
+    }
+  ],
+  "rounds": [
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "Pacific Northwest & Northern Rockies",
+      "ids": [
+        "WA",
+        "OR",
+        "ID",
+        "MT",
+        "WY",
+        "ND",
+        "SD",
+        "AK"
+      ],
+      "layout": {
+        "frame": {
+          "x": 30,
+          "y": 127,
+          "width": 860,
+          "height": 440
+        },
+        "inset": {
+          "x": 24,
+          "y": 515,
+          "size": 190,
+          "dockY": 252
+        },
+        "places": {
+          "AK": {
+            "label": {
+              "position": [
+                136,
+                573
+              ]
+            },
+            "capitalLabel": {
+              "side": "below"
+            }
+          }
+        }
+      },
+      "landmarks": [
+        "mount-rainier",
+        "black-elk-peak",
+        "columbia-river",
+        "snake-river"
+      ],
+      "inset": {
+        "ids": [
+          "AK"
+        ],
+        "landmarks": [
+          "denali"
+        ]
+      }
+    },
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "West & Southwest",
+      "ids": [
+        "CA",
+        "NV",
+        "UT",
+        "CO",
+        "AZ",
+        "NM",
+        "NE",
+        "KS",
+        "OK",
+        "TX",
+        "HI"
+      ],
+      "layout": {
+        "frame": {
+          "x": 30,
+          "y": 127,
+          "width": 860,
+          "height": 575
+        },
+        "inset": {
+          "x": 24,
+          "y": 496,
+          "size": 175
+        },
+        "places": {
+          "HI": {
+            "label": {
+              "side": "below"
+            }
+          }
+        }
+      },
+      "landmarks": [
+        "great-salt-lake",
+        "lake-texoma",
+        "colorado-river",
+        "platte-river",
+        "rio-grande"
+      ],
+      "inset": {
+        "ids": [
+          "HI"
+        ],
+        "landmarks": [
+          "mauna-kea"
+        ]
+      }
+    },
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "Midwest & Great Lakes",
+      "ids": [
+        "MN",
+        "IA",
+        "WI",
+        "MI",
+        "IL",
+        "IN",
+        "OH"
+      ],
+      "landmarks": [
+        "lake-superior",
+        "lake-michigan",
+        "lake-huron",
+        "lake-erie",
+        "lake-ontario",
+        "lake-winnebago",
+        "mississippi-river-upper",
+        "ohio-river"
+      ]
+    },
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "Central South",
+      "ids": [
+        "MO",
+        "AR",
+        "LA",
+        "KY",
+        "TN",
+        "MS",
+        "AL"
+      ],
+      "landmarks": [
+        "lake-of-the-ozarks",
+        "mount-magazine",
+        "mississippi-river-lower"
+      ]
+    },
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "Southeast & Appalachia",
+      "ids": [
+        "WV",
+        "VA",
+        "NC",
+        "SC",
+        "GA",
+        "FL"
+      ],
+      "landmarks": [
+        "mount-mitchell",
+        "lake-okeechobee",
+        "savannah-river",
+        "potomac-river"
+      ]
+    },
+    {
+      "pieceName": "state",
+      "piecePlural": "states",
+      "title": "Northeast",
+      "ids": [
+        "NY",
+        "PA",
+        "NJ",
+        "DE",
+        "MD",
+        "ME",
+        "NH",
+        "VT",
+        "MA",
+        "RI",
+        "CT"
+      ],
+      "landmarks": [
+        "mount-washington",
+        "lake-champlain",
+        "hudson-river",
+        "connecticut-river",
+        "delaware-river"
+      ]
+    }
+  ]
+}

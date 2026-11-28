@@ -1,0 +1,81 @@
+{
+  "menuLast": true,
+  "title": "Debug Board",
+  "summary": "Three-state test board",
+  "pieceName": "state",
+  "labelStyle": "large",
+  "ids": [
+    "OR",
+    "WA",
+    "ID"
+  ],
+  "layout": {
+    "coordinateSpace": "board",
+    "places": {
+      "OR": {
+        "color": "#f3b66c",
+        "spawn": 515,
+        "label": {
+          "position": [
+            331,
+            525
+          ]
+        }
+      },
+      "WA": {
+        "color": "#8ee0bc",
+        "spawn": 530,
+        "label": {
+          "position": [
+            332,
+            282
+          ]
+        }
+      },
+      "ID": {
+        "color": "#aebaff",
+        "spawn": 440,
+        "label": {
+          "position": [
+            675,
+            549
+          ]
+        }
+      }
+    },
+    "landmarks": {
+      "Columbia River": {
+        "spawn": 435,
+        "label": {
+          "position": [
+            373,
+            207
+          ],
+          "side": "center"
+        }
+      },
+      "Snake River": {
+        "spawn": 400,
+        "label": {
+          "position": [
+            661,
+            642
+          ],
+          "side": "center"
+        }
+      },
+      "Crater Lake": {
+        "spawn": 430
+      },
+      "Mount Rainier": {
+        "spawn": 470
+      }
+    }
+  },
+  "landmarks": [
+    "columbia-river",
+    "snake-river",
+    "crater-lake",
+    "mount-rainier"
+  ]
+}

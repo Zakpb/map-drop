@@ -1,4 +1,4 @@
-const colors = ['#8ee0bc', '#f3b66c', '#aebaff', '#79c6e8', '#f3a5ad', '#dfcd83', '#c5a9e9']
+const placeColors = ['#8ee0bc', '#f3b66c', '#aebaff', '#79c6e8', '#f3a5ad', '#dfcd83', '#c5a9e9']
 
 function bounds(points) {
   let left = Infinity
@@ -47,19 +47,23 @@ function labelPosition(polygons) {
 function fitProjection(places, landmarks, frame) {
   const points = places.flatMap(place => place.polygons.flat(2))
   // Unwrap longitudes relative to the map, including regions that cross 180°.
-  const origin = points[0][0]
-  const latitudeScale = Math.cos((points.reduce((sum, point) => sum + point[1], 0) / points.length) * Math.PI / 180)
-  const flatten = ([longitude, latitude]) => [(((longitude - origin + 540) % 360) - 180) * latitudeScale, -latitude]
+  const referenceLongitude = points[0][0]
+  const averageLatitude = points.reduce((sum, point) => sum + point[1], 0) / points.length
+  const longitudeScale = Math.cos(averageLatitude * Math.PI / 180)
+  const projectToPlane = ([longitude, latitude]) => [
+    (((longitude - referenceLongitude + 540) % 360) - 180) * longitudeScale,
+    -latitude,
+  ]
   const { left, top, right, bottom } = bounds([
-    ...points.map(flatten),
-    ...places.filter(place => place.capital).map(place => flatten(place.capital.coordinates)),
-    ...landmarks.flatMap(({ polygons, course, coordinates }) =>
-      (polygons?.flat(2) ?? course ?? [coordinates]).map(flatten),
+    ...points.map(projectToPlane),
+    ...places.filter(place => place.capital).map(place => projectToPlane(place.capital.coordinates)),
+    ...landmarks.flatMap(({ polygons, course, courses, coordinates }) =>
+      (polygons?.flat(2) ?? courses?.flat() ?? course ?? [coordinates]).map(projectToPlane),
     ),
   ])
   const scale = Math.min(frame.width / (right - left), frame.height / (bottom - top))
   return coordinates => {
-    const [x, y] = flatten(coordinates)
+    const [x, y] = projectToPlane(coordinates)
     return [
       frame.x + frame.width / 2 + (x - (left + right) / 2) * scale,
       frame.y + frame.height / 2 + (y - (top + bottom) / 2) * scale,
@@ -91,16 +95,18 @@ function preparePanel(places, landmarks, frame, layout) {
     places: fitted,
     landmarks: landmarks.map(landmark => {
       const tuning = layout.landmarks?.[landmark.id ?? landmark.name]
-      const kind = landmark.kind ?? (landmark.course ? 'river' : landmark.polygons ? 'lake' : 'point')
+      const lines = landmark.courses ?? (landmark.course ? [landmark.course] : null)
+      const kind = landmark.kind ?? (lines ? 'river' : landmark.polygons ? 'lake' : 'point')
       const prepared = { ...landmark, kind, spawn: tuning?.spawn ?? 460, labelOptions: tuning?.label }
       if (landmark.polygons) {
         const polygons = projectPolygons(landmark.polygons)
         return { ...prepared, polygons, label: labelPosition(polygons) }
       }
-      if (landmark.course) {
-        const course = landmark.course.map(project)
-        const label = course[Math.floor(course.length / 2)]
-        return { ...prepared, course, label }
+      if (lines) {
+        const courses = lines.map(line => line.map(project))
+        const courseWithMostPoints = courses.reduce((best, line) => line.length > best.length ? line : best)
+        const label = courseWithMostPoints[Math.floor(courseWithMostPoints.length / 2)]
+        return { ...prepared, courses, label }
       }
       return { ...prepared, position: project(landmark.coordinates) }
     }),
@@ -109,31 +115,31 @@ function preparePanel(places, landmarks, frame, layout) {
 
 export function buildRound(round, places) {
   const layout = round.layout ?? {}
-  const selected = new Map((round.ids ?? Object.keys(places)).map(id => [String(id), places[id]]))
-  if (!selected.size || [...selected.values()].some(place => !place?.polygons?.length)) {
+  const selectedPlaces = new Map((round.ids ?? Object.keys(places)).map(id => [String(id), places[id]]))
+  if (!selectedPlaces.size || [...selectedPlaces.values()].some(place => !place?.polygons?.length)) {
     throw new Error(`Level "${round.title}" needs valid boundaries for every selected place.`)
   }
   const insetIds = new Set((round.inset?.ids ?? []).map(String))
-  if (round.inset && (!insetIds.size || [...insetIds].some(id => !selected.has(id)))) {
+  if (round.inset && (!insetIds.size || [...insetIds].some(id => !selectedPlaces.has(id)))) {
     throw new Error(`Inset in "${round.title}" needs place IDs selected by the level.`)
   }
   const inset = round.inset && { x: 30, y: 405, size: 216, ...layout.inset }
-  const entries = [...selected].map(([id, place]) => ({ ...place, id }))
-  const main = entries.filter(place => !insetIds.has(place.id))
-  const mainX = inset ? 272 : 72
-  const frame = layout.frame ?? { x: mainX, y: 157, width: 848 - mainX, height: 524 }
-  const fitted = main.length
-    ? preparePanel(main, round.landmarks ?? [], frame, layout)
+  const placesWithIds = [...selectedPlaces].map(([id, place]) => ({ ...place, id }))
+  const mainPlaces = placesWithIds.filter(place => !insetIds.has(place.id))
+  const mainX = inset ? 252 : 46
+  const frame = layout.frame ?? { x: mainX, y: 127, width: 874 - mainX, height: 575 }
+  const fitted = mainPlaces.length
+    ? preparePanel(mainPlaces, round.landmarks ?? [], frame, layout)
     : { places: [], landmarks: [] }
-  if (!main.length && round.landmarks?.length) {
+  if (!mainPlaces.length && round.landmarks?.length) {
     throw new Error(`Move landmarks in "${round.title}" into its inset or add a main-panel place.`)
   }
   if (inset) {
-    const insetMap = preparePanel(entries.filter(place => insetIds.has(place.id)), round.inset.landmarks ?? [], {
+    const insetMap = preparePanel(placesWithIds.filter(place => insetIds.has(place.id)), round.inset.landmarks ?? [], {
       x: inset.x + 14, y: inset.y + 14, width: inset.size - 28, height: inset.size - 28,
     }, layout)
-    fitted.places.push(...insetMap.places)
-    fitted.landmarks.push(...insetMap.landmarks)
+    fitted.places.push(...insetMap.places.map(place => ({ ...place, inInset: true })))
+    fitted.landmarks.push(...insetMap.landmarks.map(landmark => ({ ...landmark, inInset: true })))
   }
   return {
     title: round.title,
@@ -142,7 +148,7 @@ export function buildRound(round, places) {
     piecePlural: round.piecePlural,
     labelStyle: round.labelStyle,
     inset,
-    places: fitted.places.map((place, index) => ({ ...place, color: place.color ?? colors[index % colors.length] })),
+    places: fitted.places.map((place, index) => ({ ...place, color: place.color ?? placeColors[index % placeColors.length] })),
     landmarks: fitted.landmarks,
   }
 }

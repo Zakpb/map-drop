@@ -1,6 +1,5 @@
-import './style.css'
-import { mountGame } from './game-engine.js'
-import { levels } from './levels/catalog.js'
-import { buildRound } from './region-board.js'
+import './engine/style.css'
+import { mountMapDrop } from './engine/index.js'
+import { packs } from './levels/discover.js'
 
-mountGame(levels.map(({ definition, places }) => buildRound(definition, places)))
+mountMapDrop(document.querySelector('#map-drop'), packs)
