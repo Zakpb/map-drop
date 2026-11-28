@@ -10,6 +10,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+[hidden] { display: none !important; }
 main { max-width: 1740px; margin: auto; padding: 0 clamp(18px, 3vw, 56px) 24px; }
 .masthead {
   display: flex;
@@ -35,6 +36,26 @@ a { color: var(--muted); font-size: .875rem; text-underline-offset: 4px; }
   padding-top: clamp(16px, 3vh, 32px);
 }
 .intro { padding-top: 18px; }
+#level-menu { max-width: 1220px; margin: 0 auto; padding-top: clamp(24px, 5vh, 64px); }
+#level-menu h1 { margin-bottom: 30px; }
+#level-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.level-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  text-align: left;
+  color: inherit;
+  background: #13262d;
+  border-color: var(--line);
+}
+.level-card:hover { background: #1d353e; border-color: var(--accent); }
+.level-card svg { display: block; width: 100%; height: 116px; background: #0f2026; border-radius: 4px; }
+.level-card span { color: var(--muted); font-size: .875rem; font-weight: 400; }
+#back { color: var(--muted); background: transparent; border-color: var(--line); }
+#back:hover { color: #edf6f3; background: #1d353e; }
+#round-title { font-size: clamp(2rem, 3.5vw, 3.5rem); overflow-wrap: anywhere; }
 .game-header {
   margin: 0;
   font: 650 .875rem ui-monospace, Consolas, monospace;
@@ -89,16 +110,26 @@ button:hover { background: #ffd098; }
   background: radial-gradient(ellipse at 55% 60%, #1d353e, #142830);
 }
 .launch-line { stroke: #57747c; stroke-width: 1.5; stroke-dasharray: 5 8; }
-.state { fill: #29464d; stroke: #91b0af; stroke-width: 2; stroke-linejoin: round; }
+.place-boundary { fill: #29464d; stroke: #91b0af; stroke-width: 2; stroke-linejoin: round; }
+#inset rect { fill: #152b32; stroke: #57747c; stroke-width: 1.5; }
 .capital-marker circle { fill: #142830; stroke: #dce8e6; stroke-width: 1.5; }
 .capital-marker path { fill: none; stroke: #dce8e6; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 #labels { font: 750 27px "Segoe UI", sans-serif; text-anchor: middle; fill: #14252c; }
+#label-leaders { stroke: #aec1c2; stroke-width: 1.25; pointer-events: none; }
 #labels .capital-label { font-size: 19px; text-anchor: start; }
+.layout:not(.large-labels) #labels { font-size: 17px; }
+.layout:not(.large-labels) #labels .capital-label {
+  font-size: 14px;
+  fill: #edf6f3;
+  stroke: #142830;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
 #labels .landmark-label {
-  font-size: 17px;
-  fill: #13262d;
-  stroke: #edf6f3;
-  stroke-width: 2.5;
+  font-size: 16px;
+  fill: #edf6f3;
+  stroke: #142830;
+  stroke-width: 3;
   stroke-linejoin: round;
   paint-order: stroke;
 }
@@ -116,6 +147,8 @@ button:hover { background: #ffd098; }
 #landmarks .landmark-marker[data-kind="mountain"] { stroke: #aec1c2; }
 #landmarks .placed, #name-piece .landmark-marker { stroke: #fff2da; }
 #landmarks .placed[data-kind="river"], #name-piece [data-kind="river"] { stroke: #69cff8; }
+#landmarks .landmark-outline { fill: #153d50; stroke: #69b5d0; stroke-width: 1.6; stroke-linejoin: round; }
+#landmarks .landmark-outline.placed { fill: #246682; stroke: #a4e1f3; }
 #name-piece text {
   font: 750 30px "Segoe UI", sans-serif;
   text-anchor: middle;

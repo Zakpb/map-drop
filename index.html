@@ -4,21 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0c1a20">
-  <title>Map Drop | Pacific Northwest</title>
+  <title>Map Drop</title>
 </head>
 <body>
   <main>
     <header class="masthead">
       <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Map Drop</div>
-      <a href="https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html">U.S. Census map data</a>
+      <a href="https://github.com/topojson/us-atlas">U.S. map data</a>
     </header>
-    <div class="layout">
+    <section id="level-menu" aria-labelledby="menu-title">
+      <h1 id="menu-title">Select a level</h1>
+      <div id="level-list"></div>
+    </section>
+    <div class="layout" id="level" hidden>
       <section class="intro" aria-labelledby="round-title">
-        <h1 id="round-title">Pacific<br>Northwest</h1>
-        <p class="instructions">Match the state shapes, then place their names and capitals. Finish the section with its landmarks.</p>
+        <button id="back" type="button">← Levels</button>
+        <h1 id="round-title"></h1>
+        <p class="instructions"></p>
         <div class="progress">
-          <div><span id="progress-label">Shapes matched</span><strong id="count">0 / 3</strong></div>
-          <div class="segments" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div><span id="progress-label">Shapes matched</span><strong id="count"></strong></div>
+          <div class="segments" aria-hidden="true"></div>
         </div>
         <div class="controls">
           <div><span><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span> Steer</div>
@@ -27,9 +32,9 @@
         </div>
         <button id="start" type="button">Start round</button>
       </section>
-      <section class="game" aria-label="Falling state game">
+      <section class="game" aria-label="Map Drop game">
         <div class="game-header"><span id="activity">Ready</span></div>
-        <svg id="board" viewBox="0 0 920 720" role="img" aria-label="State map with circled stars marking capitals and falling game pieces">
+        <svg id="board" viewBox="0 0 920 720" role="img" aria-label="Map with circled stars marking capitals and falling game pieces">
           <defs>
             <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
               <path d="M40 0H0V40" fill="none" stroke="#29434a" stroke-width="1"/>
@@ -37,9 +42,11 @@
           </defs>
           <rect width="920" height="720" fill="url(#grid)"/>
           <path class="launch-line" d="M0 132H920"/>
+          <g id="inset"></g>
           <g id="map"></g>
           <g id="landmarks"></g>
           <g id="capitals"></g>
+          <g id="label-leaders" aria-hidden="true"></g>
           <g id="labels"></g>
           <path id="piece" fill-rule="evenodd"/>
           <g id="name-piece" style="display: none">
