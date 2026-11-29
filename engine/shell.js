@@ -1,8 +1,4 @@
 export const gameMarkup = `
-<header class="masthead">
-  <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Map Drop</div>
-  <div class="map-sources" id="map-sources"></div>
-</header>
 <section id="main-menu" class="main-menu" aria-labelledby="main-menu-title">
   <h1 id="main-menu-title"><span>Map</span> <em>Drop</em><span class="cover-pin" aria-hidden="true"></span></h1>
   <div class="main-menu-options">
@@ -39,7 +35,7 @@ export const gameMarkup = `
       </div>
     </div>
     <label class="setting-row setting-toggle">
-      <span><strong>Expert Mode</strong><small>Coming soon. Type each state and capital after placing its shape.</small></span>
+      <span><strong>Expert Mode</strong><small>Type each place name and capital after placing its shape.</small></span>
       <input id="expert-mode" type="checkbox">
     </label>
     <label class="setting-row setting-toggle">
@@ -70,6 +66,7 @@ export const gameMarkup = `
       <div><kbd>Space</kbd> Place</div>
     </div>
     <button id="start" type="button">Start round</button>
+    <div class="map-sources" id="map-sources"></div>
   </section>
   <section class="game" aria-label="Map Drop game">
     <div class="game-header">
@@ -80,6 +77,7 @@ export const gameMarkup = `
       </div>
       <span id="activity">Ready</span>
     </div>
+    <div class="board-stage">
     <svg id="board" viewBox="0 0 920 720" role="img" aria-label="Map with circled stars marking capitals and falling game pieces">
       <defs>
         <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -101,6 +99,15 @@ export const gameMarkup = `
       </g>
       <text id="miss-popup" aria-hidden="true"></text>
     </svg>
+    <form id="expert-answer" class="expert-answer" hidden>
+      <label id="expert-question" for="expert-response"></label>
+      <div class="expert-answer-controls">
+        <input id="expert-response" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" required>
+        <button type="submit">Check answer</button>
+      </div>
+      <p id="expert-answer-feedback" role="status"></p>
+    </form>
+    </div>
     <div id="feedback" role="status">Press Start round or Space to begin.</div>
     <div class="touch" aria-label="On-screen controls">
       <button type="button" data-steer="ArrowLeft" aria-label="Steer left">&larr;</button>

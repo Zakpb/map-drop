@@ -185,7 +185,7 @@ test('Settings defaults to speed 3, saves preferences, and applies speed 5 to ba
   assert.ok(Math.abs(piecePosition(game)[1] - spawnY - 133) < 0.001)
   fallTo(game, 250)
   place(game)
-  assert.equal(text(game, '#activity'), 'Place the names')
+  assert.equal(text(game, '#activity'), 'Type the name')
 })
 
 test('Settings restores saved choices on load', context => {
@@ -196,6 +196,54 @@ test('Settings restores saved choices on load', context => {
   assert.equal(game.element('#drop-speed').value, '1')
   assert.equal(game.element('#expert-mode').checked, true)
   assert.equal(game.element('#retro-mode').checked, true)
+})
+
+function submitAnswer(game, value) {
+  game.element('#expert-response').value = value
+  game.element('#expert-answer').emit('submit', { preventDefault() {} })
+}
+
+test('Expert Mode asks for a typed place and capital, then moves directly to landmarks', context => {
+  const game = mockGameDom(context, { storage: new Map([['map-drop:settings', '{"expertMode":true}']]) })
+  startPractice(game, { capital: true, landmarks: { peak: { name: 'Peak', coordinates: [460, 300] } } })
+  fallTo(game, 250)
+  place(game)
+  assert.equal(game.element('#expert-answer').hidden, false)
+  assert.equal(game.focusTracker.activeElement, game.element('#expert-response'))
+  assert.equal(game.element('#piece').getAttribute('d'), null)
+
+  submitAnswer(game, 'Wrong place')
+  assert.equal(text(game, '#expert-answer-feedback'), 'Try again.')
+  assert.equal(text(game, '#miss-count'), '0')
+  const previousTime = text(game, '#elapsed-time')
+  game.advance(1000)
+  assert.notEqual(text(game, '#elapsed-time'), previousTime)
+  place(game)
+  assert.equal(text(game, '#activity'), 'Type the name')
+
+  submitAnswer(game, '  PRACTICE   PLACE ')
+  assert.equal(text(game, '#expert-question'), 'What is the capital of Practice Place?')
+  assert.equal(game.element('#labels').children.length, 1)
+  submitAnswer(game, 'Practice Capital')
+  assert.equal(game.element('#expert-answer').hidden, true)
+  assert.equal(text(game, '#activity'), 'Place the landmarks')
+  fallTo(game, 300, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.equal(game.element('#labels').children.length, 3)
+})
+
+test('Expert Mode finishes a level that has boundaries and no capitals', context => {
+  const game = mockGameDom(context, { storage: new Map([['map-drop:settings', '{"expertMode":true}']]) })
+  startPractice(game)
+  fallTo(game, 250)
+  place(game)
+  submitAnswer(game, 'Practice Place')
+  assert.equal(game.element('#expert-answer').hidden, true)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  game.element('#start').click()
+  assert.equal(text(game, '#activity'), 'Match the shapes')
+  assert.equal(game.element('#labels').children.length, 0)
 })
 
 test('preview shortcut expires, stays unscored, and replay restores the score panel', context => {

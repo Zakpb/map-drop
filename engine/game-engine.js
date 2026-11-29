@@ -28,6 +28,11 @@ export function mountGame(root, rounds) {
   const settingsStorageKey = 'map-drop:settings'
   const fallSpeeds = [52, 69, 86, 108, 133]
   let playerSettings = loadPlayerSettings()
+  const expertAnswerForm = root.querySelector('#expert-answer')
+  const expertQuestion = root.querySelector('#expert-question')
+  const expertResponse = root.querySelector('#expert-response')
+  const expertAnswerFeedback = root.querySelector('#expert-answer-feedback')
+  let expertAnswerKind = null
   const menuTitle = root.querySelector('#menu-title')
   const roadTripProgress = root.querySelector('#road-trip-progress')
   const roadTripButtonTitle = root.querySelector('#road-trip-button-title')
@@ -169,6 +174,7 @@ export function mountGame(root, rounds) {
     runStartedAtMs = null
     clearMovement()
     completionKeyIndex = 0
+    closeExpertAnswer()
     gameView.hidden = true
     mainMenu.hidden = true
     settingsMenu.hidden = true
@@ -498,6 +504,7 @@ export function mountGame(root, rounds) {
   function showRound() {
     timerFlash?.cancel()
     popupAnimation?.cancel()
+    closeExpertAnswer()
     placeLayer.replaceChildren(...activeRound.places.map(place => place.outline))
     capitalLayer.replaceChildren(...activeRound.capitalPlaces.map(place => place.capitalMarker))
     const roundLandmarks = activeRound.landmarks ?? []
@@ -526,6 +533,73 @@ export function mountGame(root, rounds) {
     updateProgress()
     runStartedAtMs = performance.now()
     spawnPiece()
+  }
+
+  function openExpertAnswer(kind) {
+    expertAnswerKind = kind
+    const place = phaseTargets[targetIndex]
+    expertQuestion.textContent = kind === 'place'
+      ? `Name this ${activeRound.pieceName ?? 'place'}`
+      : `What is the capital of ${place.name}?`
+    expertResponse.value = ''
+    expertAnswerFeedback.textContent = ''
+    expertAnswerForm.hidden = false
+    roundStatus.textContent = kind === 'place' ? 'Type the name' : 'Type the capital'
+    expertResponse.focus()
+  }
+
+  function closeExpertAnswer() {
+    if (expertAnswerKind) expertResponse.blur()
+    expertAnswerKind = null
+    expertAnswerForm.hidden = true
+    expertResponse.value = ''
+    expertAnswerFeedback.textContent = ''
+  }
+
+  function normalizeAnswer(value) {
+    return value.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '')
+      .replace(/[.'’]/g, '').replace(/\bst\b/g, 'saint').trim().replace(/\s+/g, ' ')
+  }
+
+  function submitExpertAnswer(event) {
+    event.preventDefault()
+    if (!expertAnswerKind) return
+    const place = phaseTargets[targetIndex]
+    const isPlaceName = expertAnswerKind === 'place'
+    const expected = isPlaceName ? place.name : place.capital.name
+    if (normalizeAnswer(expertResponse.value) !== normalizeAnswer(expected)) {
+      expertAnswerFeedback.textContent = 'Try again.'
+      return
+    }
+    labelLayer.append(isPlaceName ? place.text : place.capitalText)
+    layoutLabels()
+    if (isPlaceName && place.capital) {
+      openExpertAnswer('capital')
+      return
+    }
+
+    closeExpertAnswer()
+    targetIndex += 1
+    updateProgress()
+    if (targetIndex === phaseTargets.length) {
+      if (!startLandmarkPhase()) completeRound(`${place.name} placed. Round complete!`)
+      return
+    }
+    roundStatus.textContent = 'Match the shapes'
+    feedback.textContent = 'Correct. Here comes the next shape.'
+    spawnPiece()
+  }
+
+  function startLandmarkPhase() {
+    if (!activeRound.landmarks?.length) return false
+    phase = 'landmark'
+    targetIndex = 0
+    phaseTargets = shuffle(activeRound.landmarks)
+    roundStatus.textContent = 'Place the landmarks'
+    feedback.textContent = 'Match each landmark to its outline, course, or symbol.'
+    updateProgress()
+    spawnPiece()
+    return true
   }
 
   function formatTime(seconds) {
@@ -646,7 +720,9 @@ export function mountGame(root, rounds) {
     }))
     const pieceName = activeRound.pieceName ?? 'place'
     const capitalsText = activeRound.capitalPlaces.length ? ' and capitals' : ''
-    instructions.textContent = `Match the ${pieceName} shapes, then place their names${capitalsText}.` +
+    instructions.textContent = (playerSettings.expertMode
+      ? `Match each ${pieceName} shape, then type its name${activeRound.capitalPlaces.length ? ' and capital' : ''}.`
+      : `Match the ${pieceName} shapes, then place their names${capitalsText}.`) +
       (activeRound.landmarks?.length ? ' Finish the round with its landmarks.' : '')
     phase = 'shape'
     targetIndex = 0
@@ -680,6 +756,7 @@ export function mountGame(root, rounds) {
   }
 
   function placePiece() {
+    if (expertAnswerKind) return
     if (phase === 'ready' || phase === 'complete') {
       startRound()
       return
@@ -697,6 +774,13 @@ export function mountGame(root, rounds) {
 
     if (phase === 'shape') {
       target.outline.style.fill = target.color
+      if (playerSettings.expertMode) {
+        fallingShape.removeAttribute('d')
+        clearMovement()
+        feedback.textContent = 'Shape matched.'
+        openExpertAnswer('place')
+        return
+      }
       targetIndex += 1
       if (targetIndex === phaseTargets.length) {
         phase = 'name'
@@ -735,17 +819,7 @@ export function mountGame(root, rounds) {
         spawnPiece()
         return
       }
-      const roundLandmarks = activeRound.landmarks
-      if (phase !== 'landmark' && roundLandmarks?.length) {
-        phase = 'landmark'
-        targetIndex = 0
-        phaseTargets = shuffle(roundLandmarks)
-        roundStatus.textContent = 'Place the landmarks'
-        feedback.textContent = 'Match each landmark to its outline, course, or symbol.'
-        updateProgress()
-        spawnPiece()
-        return
-      }
+      if (phase !== 'landmark' && startLandmarkPhase()) return
       const placedName = phase === 'capital' ? target.capital.name : target.name
       completeRound(`${placedName} placed. Round complete!`)
       return
@@ -765,8 +839,8 @@ export function mountGame(root, rounds) {
       ;(levelMenuEntries.get(nextTripLevel())?.button ?? selectedLevelButton).focus()
     }
 
-    if (phase !== 'ready' && phase !== 'complete') {
-      showScore(now)
+    if (phase !== 'ready' && phase !== 'complete') showScore(now)
+    if (phase !== 'ready' && phase !== 'complete' && !expertAnswerKind) {
       const direction = Number(pressedKeys.has('ArrowRight')) - Number(pressedKeys.has('ArrowLeft'))
       if (direction !== steeringDirection) steeringHeldSeconds = 0
       steeringDirection = direction
@@ -929,7 +1003,7 @@ export function mountGame(root, rounds) {
   }
 
   window.addEventListener('keydown', event => {
-    if (gameView.hidden) return
+    if (gameView.hidden || event.target?.closest?.('input')) return
     handleCompletionKeys(event)
     if (event.code === 'Space' && !event.target.closest?.('button')) {
       event.preventDefault()
@@ -950,6 +1024,7 @@ export function mountGame(root, rounds) {
     startButton.blur()
   })
   root.querySelector('#place').addEventListener('click', placePiece)
+  expertAnswerForm.addEventListener('submit', submitExpertAnswer)
 
   for (const button of root.querySelectorAll('[data-steer]')) {
     button.addEventListener('pointerdown', event => {
