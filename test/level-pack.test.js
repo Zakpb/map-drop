@@ -16,7 +16,7 @@ test('U.S. pack covers all 50 states once and retains its inset targets', () => 
   assert.equal(places.length, 50)
   assert.equal(new Set(places.map(place => place.id)).size, 50)
   assert.deepEqual(places.filter(place => place.inInset).map(place => place.id), ['AK', 'HI'])
-  assert.ok(places.some(place => place.id === 'UT' && place.capital?.name === 'Salt Lake City'))
+  assert.ok(places.some(place => place.id === 'UT' && place.capitals[0]?.name === 'Salt Lake City'))
 })
 
 test('Great Salt Lake accepts a drop just outside its projected shoreline', () => {
@@ -42,7 +42,7 @@ test('named GeoJSON boundaries are sufficient to build a new board', () => {
   }
   const [board] = buildLevelPack({ manifest: { title: 'Example Region' }, boundaries })
   assert.equal(board.places[0].name, 'Example Country')
-  assert.equal(board.places[0].capital, undefined)
+  assert.deepEqual(board.places[0].capitals, [])
   assert.deepEqual(board.landmarks, [])
   assert.throws(
     () => buildLevelPack({ manifest: { title: 'Example Region', landmarks: ['missing'] }, boundaries }),

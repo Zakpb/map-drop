@@ -8,7 +8,7 @@ const rectangle = (left, top, right, bottom) => [
   [left, top], [right, top], [right, bottom], [left, bottom], [left, top],
 ]
 
-function practicePack({ capital = false, landmarks = {}, inset } = {}) {
+function practicePack({ capital = false, capitals, landmarks = {}, inset } = {}) {
   return {
     manifest: {
       title: 'Engine Practice',
@@ -24,6 +24,7 @@ function practicePack({ capital = false, landmarks = {}, inset } = {}) {
         properties: {
           name: 'Practice Place',
           ...(capital && { capital: { name: 'Practice Capital', coordinates: [460, 300] } }),
+          ...(capitals && { capitals }),
         },
         geometry: { type: 'Polygon', coordinates: [rectangle(350, 220, 570, 420)] },
       }],
@@ -170,6 +171,7 @@ test('Settings defaults to speed 3, saves preferences, and applies speed 5 to ba
   game.element('#expert-mode').emit('change')
   game.element('#retro-mode').checked = true
   game.element('#retro-mode').emit('change')
+  assert.ok(game.root.classList.has('retro-mode'))
   assert.equal(text(game, '#drop-speed-value'), '5')
   assert.deepEqual(JSON.parse(game.storage.get('map-drop:settings')), {
     dropSpeed: 5, expertMode: true, retroMode: true,
@@ -196,6 +198,11 @@ test('Settings restores saved choices on load', context => {
   assert.equal(game.element('#drop-speed').value, '1')
   assert.equal(game.element('#expert-mode').checked, true)
   assert.equal(game.element('#retro-mode').checked, true)
+  assert.ok(game.root.classList.has('retro-mode'))
+  game.element('#retro-mode').checked = false
+  game.element('#retro-mode').emit('change')
+  assert.equal(game.root.classList.has('retro-mode'), false)
+  assert.equal(JSON.parse(game.storage.get('map-drop:settings')).retroMode, false)
 })
 
 function submitAnswer(game, value) {
@@ -244,6 +251,72 @@ test('Expert Mode finishes a level that has boundaries and no capitals', context
   game.element('#start').click()
   assert.equal(text(game, '#activity'), 'Match the shapes')
   assert.equal(game.element('#labels').children.length, 0)
+})
+
+const twoCapitals = [
+  { name: 'Sucre', coordinates: [460, 275] },
+  { name: 'La Paz', coordinates: [460, 345] },
+]
+
+test('a two-capital place has two separate targets in its capital phase', context => {
+  const game = mockGameDom(context)
+  startPractice(game, { capitals: twoCapitals })
+  fallTo(game, 250)
+  place(game)
+  fallTo(game, 280, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#count'), '0 / 2')
+  assert.equal(game.element('#capitals').children.length, 2)
+  for (let drop = 0; drop < twoCapitals.length; drop += 1) {
+    const fallingName = game.element('#name-piece').querySelector('text').textContent
+    const target = twoCapitals.find(capital => capital.name === fallingName)
+    fallTo(game, target.coordinates[1], '#name-piece')
+    place(game)
+  }
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.equal(text(game, '#miss-count'), '0')
+})
+
+test('Expert Mode accepts both capitals in either order and rejects a repeat', context => {
+  const game = mockGameDom(context, { storage: new Map([['map-drop:settings', '{"expertMode":true}']]) })
+  startPractice(game, { capitals: twoCapitals })
+  fallTo(game, 250)
+  place(game)
+  submitAnswer(game, 'Practice Place')
+  assert.match(text(game, '#expert-question'), /1 of 2/)
+  submitAnswer(game, 'La Paz')
+  assert.match(text(game, '#expert-question'), /2 of 2/)
+  submitAnswer(game, 'La Paz')
+  assert.equal(text(game, '#expert-answer-feedback'), 'Try again.')
+  submitAnswer(game, 'Sucre')
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.deepEqual(game.element('#labels').children.map(label => label.textContent), ['Practice Place', 'La Paz', 'Sucre'])
+})
+
+test('remount and teardown stop old input, animation frames and resize callbacks', context => {
+  const game = mockGameDom(context)
+  const firstUnmount = mountMapDrop(game.root, [practicePack()])
+  const oldMenuButton = game.element('#open-level-select')
+  const oldGameView = game.element('#level')
+  const secondUnmount = mountMapDrop(game.root, [practicePack()])
+  firstUnmount()
+  assert.ok(game.animationScheduled && game.watchingResize && game.keyboardListenerAttached)
+  oldMenuButton.click()
+  assert.equal(oldGameView.hidden, true)
+  game.element('#open-level-select').click()
+  game.element('#level-list').children[0].click()
+  game.element('#start').click()
+  const pieceBeforeUnmount = piecePosition(game)
+  secondUnmount()
+  secondUnmount()
+  assert.equal(game.animationScheduled, false)
+  assert.equal(game.watchingResize, false)
+  assert.equal(game.keyboardListenerAttached, false)
+  assert.equal(game.root.classList.has('map-drop'), false)
+  game.keydown(' ')
+  game.advance(2000)
+  assert.deepEqual(piecePosition(game), pieceBeforeUnmount)
+  assert.equal(text(game, '#miss-count'), '0')
 })
 
 test('preview shortcut expires, stays unscored, and replay restores the score panel', context => {

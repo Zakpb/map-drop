@@ -368,3 +368,114 @@
   .progress { margin-block: 15px; }
   .controls { margin-bottom: 12px; }
 }
+
+/* Retro theme */
+@font-face {
+  font-family: VT323;
+  src: url('./assets/vt323-regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+.map-drop.retro-mode {
+  color-scheme: dark;
+  max-width: none;
+  font: 400 1.3rem VT323, "Courier New", monospace;
+  --ink: #e4f5d4;
+  --muted: #abcca9;
+  --line: #507268;
+  --accent: #c6f36e;
+  --accent-hover: #e4ff9d;
+  --penalty: #ff777e;
+  --paper: #111d27;
+  --paper-light: #172731;
+  --paper-edge: #263d42;
+  --grid-line: #60918152;
+  --water-placed: #317b9a;
+  background: var(--paper);
+}
+
+.map-drop.retro-mode:has(:is(#main-menu, #level-menu, #settings-menu):not([hidden])) {
+  background: repeating-linear-gradient(0deg, #0a131b40 0 1px, transparent 1px 4px), var(--paper);
+}
+
+.map-drop.retro-mode :is(h1, h2, strong, button, label, input, kbd) {
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.map-drop.retro-mode h1 { letter-spacing: 0; }
+.map-drop.retro-mode #main-menu-title {
+  font-size: clamp(4rem, 13vw, 10rem);
+  padding-right: 0;
+  text-transform: uppercase;
+  text-shadow: 4px 4px #3b582a;
+}
+.map-drop.retro-mode #main-menu-title em { font-style: normal; }
+.map-drop.retro-mode .cover-pin { display: none; }
+.map-drop.retro-mode .main-menu { max-width: 840px; }
+.map-drop.retro-mode .main-menu-option strong { font-size: clamp(1.65rem, 4vw, 2.6rem); }
+.map-drop.retro-mode .main-menu-option::after { content: '>'; font: inherit; font-size: 1.8rem; }
+.map-drop.retro-mode :is(.cover-action-copy > span, .setting-row p, .setting-row small, .atlas-details) {
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.map-drop.retro-mode #open-road-trip .cover-action-copy > span { color: var(--paper-light); }
+
+.map-drop.retro-mode :is(.game, .atlas-menu, .settings-panel, .level-card, .expert-answer, button, kbd, input) {
+  border-radius: 0;
+}
+.map-drop.retro-mode :is(.game, .atlas-menu, .settings-panel, .main-menu-option, .expert-answer) {
+  border: 2px solid #547c70;
+  box-shadow: 3px 3px #080e15, inset 1px 1px #86aa94;
+}
+.map-drop.retro-mode .main-menu-option { background: var(--paper-light); }
+.map-drop.retro-mode :is(.main-menu-option, .atlas-region-button, .practice-level):hover { background: var(--paper-edge); }
+.map-drop.retro-mode .game-header {
+  background: #203c42;
+  border-bottom: 2px solid #547c70;
+  font-size: 1.15rem;
+}
+.map-drop.retro-mode .round-clock strong { letter-spacing: 0; }
+.map-drop.retro-mode :is(.atlas-map, .atlas-preview) {
+  background-color: #14262d;
+  background-image: linear-gradient(#60918132 1px, transparent 1px), linear-gradient(90deg, #60918132 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.map-drop.retro-mode :is(.atlas-inset, #inset rect) { fill: #182b30; stroke: #699386; }
+.map-drop.retro-mode .atlas-region path { stroke: #192c32; filter: saturate(1.3); }
+.map-drop.retro-mode .atlas-region.trip-uncolored path { fill: #263a3d; stroke: #607b72; }
+.map-drop.retro-mode .atlas-region.trip-next path,
+.map-drop.retro-mode .atlas-region.is-highlighted path { stroke: var(--accent); }
+.map-drop.retro-mode .atlas-region-labels {
+  fill: #f4fbe6;
+  stroke: #132026;
+  stroke-width: 3;
+  paint-order: stroke;
+  font: 400 22px VT323, monospace;
+}
+.map-drop.retro-mode .atlas-sidebar { border-color: #547c70; }
+.map-drop.retro-mode .atlas-region-button .atlas-caption strong { font-size: 1.2rem; }
+
+.map-drop.retro-mode #board {
+  background: repeating-linear-gradient(0deg, #07101544 0 1px, transparent 1px 4px), #101f28;
+}
+.map-drop.retro-mode .launch-line { stroke: #80ad98; }
+.map-drop.retro-mode .place-boundary { fill: #233a40; stroke: #88afa0; filter: saturate(1.4); }
+.map-drop.retro-mode .capital-marker circle { fill: #172731; }
+.map-drop.retro-mode #labels { font: 400 22px VT323, monospace; fill: #142029; }
+.map-drop.retro-mode #labels :is(.capital-label, .landmark-label, .off-map-label) {
+  fill: var(--ink);
+  stroke: #111d27;
+  font-size: 21px;
+}
+.map-drop.retro-mode #labels .off-map-label { font-size: inherit; }
+.map-drop.retro-mode #name-piece text { font: 400 32px VT323, monospace; }
+.map-drop.retro-mode :is(#piece, #name-piece > path:not(.landmark-marker)) { stroke: #d5f39a; filter: none; }
+.map-drop.retro-mode #landmarks .river-course { stroke: #68b5da; }
+.map-drop.retro-mode #landmarks .placed .river-course { stroke: var(--water-placed); }
+.map-drop.retro-mode #landmarks .landmark-outline { fill: #234f69; stroke: #6ca9cb; }
+.map-drop.retro-mode #landmarks .landmark-outline.placed { fill: var(--water-placed); stroke: #a6dcee; }
+.map-drop.retro-mode #landmarks .landmark-marker[data-kind="mountain"] { stroke: #bbd5a6; }
+.map-drop.retro-mode #landmarks .placed[data-kind="mountain"] { stroke: #080c0e; }
+.map-drop.retro-mode .expert-answer input { background: var(--paper); }

@@ -56,7 +56,7 @@ function fitProjection(places, landmarks, frame) {
   ]
   const { left, top, right, bottom } = bounds([
     ...points.map(projectToPlane),
-    ...places.filter(place => place.capital).map(place => projectToPlane(place.capital.coordinates)),
+    ...places.flatMap(place => place.capitals.map(capital => projectToPlane(capital.coordinates))),
     ...landmarks.flatMap(({ polygons, course, courses, coordinates }) =>
       (polygons?.flat(2) ?? courses?.flat() ?? course ?? [coordinates]).map(projectToPlane),
     ),
@@ -84,11 +84,12 @@ function preparePanel(places, landmarks, frame, layout) {
       labelOptions: tuning?.label,
       spawn: tuning?.spawn ?? 460,
       color: tuning?.color,
-      capital: place.capital && {
-        ...place.capital,
-        position: project(place.capital.coordinates),
-        labelOptions: tuning?.capitalLabel,
-      },
+      capitals: place.capitals.map(capital => ({
+        ...capital,
+        position: project(capital.coordinates),
+        spawn: tuning?.spawn ?? 460,
+        labelOptions: tuning?.capitalLabels?.[capital.id ?? capital.name] ?? tuning?.capitalLabel,
+      })),
     }
   })
   return {
@@ -124,7 +125,9 @@ export function buildRound(round, places) {
     throw new Error(`Inset in "${round.title}" needs place IDs selected by the level.`)
   }
   const inset = round.inset && { x: 30, y: 405, size: 216, ...layout.inset }
-  const placesWithIds = [...selectedPlaces].map(([id, place]) => ({ ...place, id }))
+  const placesWithIds = [...selectedPlaces].map(([id, { capital, capitals, ...place }]) => ({
+    ...place, id, capitals: capitals ?? (capital ? [capital] : []),
+  }))
   const mainPlaces = placesWithIds.filter(place => !insetIds.has(place.id))
   const mainX = inset ? 252 : 46
   const frame = layout.frame ?? { x: mainX, y: 127, width: 874 - mainX, height: 575 }
@@ -138,7 +141,9 @@ export function buildRound(round, places) {
     const insetMap = preparePanel(placesWithIds.filter(place => insetIds.has(place.id)), round.inset.landmarks ?? [], {
       x: inset.x + 14, y: inset.y + 14, width: inset.size - 28, height: inset.size - 28,
     }, layout)
-    fitted.places.push(...insetMap.places.map(place => ({ ...place, inInset: true })))
+    fitted.places.push(...insetMap.places.map(place => ({
+      ...place, inInset: true, capitals: place.capitals.map(capital => ({ ...capital, inInset: true })),
+    })))
     fitted.landmarks.push(...insetMap.landmarks.map(landmark => ({ ...landmark, inInset: true })))
   }
   return {

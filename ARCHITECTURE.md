@@ -3,7 +3,7 @@
 A level author can add a region by dropping in a folder of data. The game engine can also be used in another JavaScript app by passing it the same data.
 
 ```text
-engine/                   Reusable engine, board projection, game markup, and styles
+engine/                   Reusable engine, level menu, board projection, game markup, and styles
 levels/
   united-states/          Six rounds sharing state boundaries and landmark assets
   debug/                  The three-state Debug Board, shown last
@@ -25,7 +25,7 @@ main.js                   Connects the level folders to the engine
 }
 ```
 
-That level uses every feature and plays through shapes and names. Add `properties.shortName` to shorten a map label or `properties.capital` with a `name` and `coordinates` to enable a capital target. Only places with capital data appear in the capital phase.
+That level uses every feature and plays through shapes and names. Add `properties.shortName` to shorten a map label or `properties.capital` with a `name` and `coordinates` for one capital target. Use `properties.capitals` for an array of targets. Each city gets its own drop in standard play, and Expert Mode accepts the city's name in any order after the place name. Places without city data require only the place name.
 
 ## Add landmarks or tune the layout
 
@@ -52,7 +52,7 @@ In `level.json`, use `landmarks` to select landmark keys and `ids` to select bou
 
 The example assumes the boundary IDs `FR` and `DE` and a landmark keyed `rhine` with the name `Rhine`.
 
-- `layout.places[id]` supports `color`, `spawn`, `label`, and `capitalLabel`. `layout.landmarks[idOrName]` supports `spawn` and `label`. Use the landmark's name or its explicit `id` field for overrides.
+- `layout.places[id]` supports `color`, `spawn`, `label`, and `capitalLabel`. Use `capitalLabels[cityIdOrName]` to tune one city independently. `layout.landmarks[idOrName]` supports `spawn` and `label`. Use the landmark's name or its explicit `id` field for overrides.
 - Labels support `text`, a preferred `position: [x, y]`, a preferred `side` (`center`, `left`, `right`, `above`, or `below`), and `leader: false`. The engine can move labels to avoid collisions.
 - Use `inset: { ids, landmarks }` to fit selected places and landmarks into a separate panel. `layout.inset: { x, y, size, dockY }` controls its square and optional wide-screen dock. `layout.frame: { x, y, width, height }` controls the main map area. These and label positions use the base 920 by 720 board coordinate system.
 - For several rounds that share geography, put a `rounds` array of level definitions in `level.json`. Use the top-level `order` to sort packs and `sources: [{ label, url }]` to credit data. The Debug Board uses `menuLast: true` so it stays after normal packs.
@@ -62,7 +62,7 @@ See [the U.S. pack](levels/united-states/level.json) for shared assets and inset
 
 ## Use the engine in another app
 
-Import `mountMapDrop` from `engine/index.js` and include `engine/style.css`. The engine needs the `polygon-clipping` dependency to resolve in the host app. Give it an empty element and an array of parsed packs shaped like `{ manifest, boundaries, landmarks }`. The first two fields are the contents of `level.json` and `boundaries.geojson`. Pass `landmarks` only if the pack uses it. The engine builds the menu and game in that element. The host chooses how it loads the files and orders the packs. This app uses Vite folder discovery.
+Import `mountMapDrop` from `engine/index.js` and include `engine/style.css`. The engine needs the `polygon-clipping` dependency to resolve in the host app. Give it an empty element and an array of parsed packs shaped like `{ manifest, boundaries, landmarks }`. The first two fields are the contents of `level.json` and `boundaries.geojson`. Pass `landmarks` only if the pack uses it. The engine builds the menu and game in that element. Call the returned cleanup function when removing the game. Mounting again on the same element automatically stops the previous instance. The host chooses how it loads the files and orders the packs. This app uses Vite folder discovery.
 
 ## Design decisions
 

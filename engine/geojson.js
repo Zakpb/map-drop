@@ -3,6 +3,7 @@ export function placesFromGeoJSON(collection, readPlaceMetadata = feature => ({
   name: feature.properties?.name,
   shortName: feature.properties?.shortName,
   capital: feature.properties?.capital,
+  capitals: feature.properties?.capitals,
 })) {
   if (collection?.type !== 'FeatureCollection') {
     throw new Error('Expected a GeoJSON FeatureCollection for place boundaries.')

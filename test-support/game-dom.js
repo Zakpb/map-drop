@@ -29,7 +29,12 @@ class TestElement {
   setAttribute(name, value) { this.attributes.set(name, String(value)) }
   getAttribute(name) { return this.attributes.get(name) ?? null }
   removeAttribute(name) { this.attributes.delete(name) }
-  addEventListener(name, listener) { this.listeners.set(name, listener) }
+  addEventListener(name, listener, { signal } = {}) {
+    this.listeners.set(name, listener)
+    signal?.addEventListener('abort', () => {
+      if (this.listeners.get(name) === listener) this.listeners.delete(name)
+    }, { once: true })
+  }
   emit(name, event = {}) { this.listeners.get(name)?.(event) }
   click() { this.emit('click') }
   focus() { this.focusTracker.activeElement = this; this.emit('focus') }
@@ -67,6 +72,7 @@ class TestElement {
 export function mockGameDom(context, { storage = new Map(), width = 920, height = 720 } = {}) {
   let currentTime = 0
   let nextFrame
+  let frameId = 0
   let onResize
   let viewport = { width, height }
   const focusTracker = {}
@@ -80,9 +86,14 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
     return [key, button]
   }))
   root.querySelectorAll = () => Object.values(touchButtons)
-  element('#level').hidden = true
-  element('#practice-levels').hidden = true
-  element('#board').getBoundingClientRect = () => viewport
+  Object.defineProperty(root, 'innerHTML', {
+    set() {
+      root.selectors.clear()
+      element('#level').hidden = true
+      element('#practice-levels').hidden = true
+      element('#board').getBoundingClientRect = () => viewport
+    },
+  })
   browser.localStorage = {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
@@ -95,8 +106,10 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
     ResizeObserver: class {
       constructor(callback) { onResize = callback }
       observe() {}
+      disconnect() { onResize = undefined }
     },
-    requestAnimationFrame: callback => { nextFrame = callback },
+    requestAnimationFrame: callback => { nextFrame = callback; return ++frameId },
+    cancelAnimationFrame: canceledId => { if (canceledId === frameId) nextFrame = undefined },
   }
   for (const [name, value] of Object.entries(globals)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name)
@@ -116,16 +129,19 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
     }),
     keyup: key => browser.emit('keyup', { key }),
     blur: () => browser.emit('blur'),
+    get animationScheduled() { return Boolean(nextFrame) },
+    get watchingResize() { return Boolean(onResize) },
+    get keyboardListenerAttached() { return browser.listeners.has('keydown') },
     advance(ms) {
       const endTime = currentTime + ms
       while (currentTime < endTime) {
         currentTime = Math.min(endTime, currentTime + 20)
-        nextFrame(currentTime)
+        nextFrame?.(currentTime)
       }
     },
     resize(width, height) {
       viewport = { width, height }
-      onResize()
+      onResize?.()
     },
   }
 }

@@ -39,7 +39,7 @@ export const gameMarkup = `
       <input id="expert-mode" type="checkbox">
     </label>
     <label class="setting-row setting-toggle">
-      <span><strong>Retro Mode</strong><small>Coming soon.</small></span>
+      <span><strong>Retro Mode</strong><small>Switch to a 1994-style screen with pixel lettering.</small></span>
       <input id="retro-mode" type="checkbox">
     </label>
   </div>

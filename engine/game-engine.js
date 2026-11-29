@@ -1,7 +1,12 @@
 import polygonClipping from 'polygon-clipping'
 import { matchesAreaTarget, nearCourse, pointInPolygon } from './drop-targets.js'
+import { createLevelMenu } from './level-menu.js'
 
 export function mountGame(root, rounds) {
+  const eventController = new AbortController()
+  const { signal } = eventController
+  const listen = (element, event, handler) => element.addEventListener(event, handler, { signal })
+  let animationFrame
   const baseBoardWidth = 920
   const boardHeight = 720
   const pieceScale = 0.23
@@ -28,23 +33,20 @@ export function mountGame(root, rounds) {
   const settingsStorageKey = 'map-drop:settings'
   const fallSpeeds = [52, 69, 86, 108, 133]
   let playerSettings = loadPlayerSettings()
+  root.classList.toggle('retro-mode', playerSettings.retroMode)
   const expertAnswerForm = root.querySelector('#expert-answer')
   const expertQuestion = root.querySelector('#expert-question')
   const expertResponse = root.querySelector('#expert-response')
   const expertAnswerFeedback = root.querySelector('#expert-answer-feedback')
   let expertAnswerKind = null
+  let remainingExpertCapitals = []
   const menuTitle = root.querySelector('#menu-title')
   const roadTripProgress = root.querySelector('#road-trip-progress')
   const roadTripButtonTitle = root.querySelector('#road-trip-button-title')
   const gameView = root.querySelector('#level')
   const backToMapButton = root.querySelector('#back')
-  const levelCardList = root.querySelector('#level-list')
-  const practiceLevels = root.querySelector('#practice-levels')
-  const atlasMenus = new Map()
-  const bestTimeDisplays = new Map()
   const sessionBestTimes = new Map()
   const tripLevels = rounds.filter(level => level.menuStyle !== 'compact')
-  const levelMenuEntries = new Map()
   const roadTripStorageKey = 'map-drop:road-trip'
   let menuMode = 'select'
   let returnToTripAtMs = null
@@ -123,6 +125,7 @@ export function mountGame(root, rounds) {
       retroMode: retroModeInput.checked,
     }
     dropSpeedValue.textContent = String(playerSettings.dropSpeed)
+    root.classList.toggle('retro-mode', playerSettings.retroMode)
     try {
       window.localStorage.setItem(settingsStorageKey, JSON.stringify(playerSettings))
     } catch {
@@ -154,17 +157,7 @@ export function mountGame(root, rounds) {
     roadTripProgress.textContent = nextLevel
       ? `${completedCount} of ${tripLevels.length} regions completed · Next: ${nextLevel.title}`
       : `Road Trip complete · ${completedCount} of ${tripLevels.length} regions`
-    practiceLevels.hidden = isRoadTrip || practiceLevels.children.length === 0
-    for (const [level, { button, region }] of levelMenuEntries) {
-      const completed = completedTripLevels.has(level.bestTimeKey)
-      const locked = isRoadTrip && !completed && level !== nextLevel
-      button.disabled = locked
-      for (const element of region ? [button, region] : [button]) {
-        element.classList.toggle('trip-uncolored', isRoadTrip && !completed)
-        element.classList.toggle('trip-next', isRoadTrip && level === nextLevel)
-        element.classList.toggle('trip-locked', locked)
-      }
-    }
+    levelMenuView.update({ isRoadTrip, completedLevels: completedTripLevels, nextLevel })
   }
 
   function showLevelMenu(mode = menuMode) {
@@ -297,15 +290,15 @@ export function mountGame(root, rounds) {
     place.outline.setAttribute('d', pathData(place.polygons))
     place.outline.setAttribute('fill-rule', 'evenodd')
     place.outline.classList.add('place-boundary')
-    if (place.capital) {
-      const [capitalX, capitalY] = place.capital.position
-      place.capitalMarker = capitalMarker()
-      place.capitalMarker.setAttribute('transform', `translate(${capitalX} ${capitalY})`)
-      place.capitalText = document.createElementNS(svgNamespace, 'text')
-      place.capitalText.classList.add('capital-label')
-      place.capitalText.setAttribute('x', capitalX + 17)
-      place.capitalText.setAttribute('y', capitalY + 6)
-      place.capitalText.textContent = place.capital.labelOptions?.text ?? place.capital.name
+    for (const capital of place.capitals) {
+      const [capitalX, capitalY] = capital.position
+      capital.marker = capitalMarker()
+      capital.marker.setAttribute('transform', `translate(${capitalX} ${capitalY})`)
+      capital.text = document.createElementNS(svgNamespace, 'text')
+      capital.text.classList.add('capital-label')
+      capital.text.setAttribute('x', capitalX + 17)
+      capital.text.setAttribute('y', capitalY + 6)
+      capital.text.textContent = capital.labelOptions?.text ?? capital.name
     }
 
     place.text = document.createElementNS(svgNamespace, 'text')
@@ -317,15 +310,15 @@ export function mountGame(root, rounds) {
   function layoutLabels() {
     const landmarks = activeRound.landmarks ?? []
     const occupiedBoxes = [
-      ...activeRound.capitalPlaces.map(place => boardPosition(place.capital.position, place)),
+      ...activeRound.capitalTargets.map(capital => boardPosition(capital.position, capital)),
       ...landmarks.filter(landmark => landmark.position).map(landmark => boardPosition(landmark.position, landmark)),
     ].map(([x, y]) => [x - 15, y - 15, x + 15, y + 15])
     const entries = [
       ...activeRound.places.map(place => ({
         text: place.text, anchor: place.label, side: 'center', options: place.labelOptions, polygons: place.polygons, item: place,
       })),
-      ...activeRound.capitalPlaces.map(place => ({
-        text: place.capitalText, anchor: place.capital.position, side: 'right', options: place.capital.labelOptions, item: place,
+      ...activeRound.capitalTargets.map(capital => ({
+        text: capital.text, anchor: capital.position, side: 'right', options: capital.labelOptions, item: capital,
       })),
       ...landmarks.map(landmark => ({
         text: landmark.text,
@@ -427,7 +420,7 @@ export function mountGame(root, rounds) {
     if (phase !== 'shape') {
       pieceX = target.spawn + (target.inInset ? insetOffsetX : 0)
       pieceY = 62
-      fallingMarkerLabel.textContent = phase === 'capital' ? target.capital.name : target.name
+      fallingMarkerLabel.textContent = target.name
       fallingMarker.classList.toggle('capital-piece', phase === 'capital')
       fallingMarker.classList.toggle('landmark-piece', phase === 'landmark')
       if (phase === 'landmark') {
@@ -489,9 +482,9 @@ export function mountGame(root, rounds) {
     insetOffsetY = canDockInset ? inset.dockY - inset.y : 0
     for (const place of activeRound.places.filter(place => place.inInset)) {
       place.outline.setAttribute('transform', `translate(${insetOffsetX} ${insetOffsetY})`)
-      if (place.capitalMarker) {
-        place.capitalMarker.setAttribute('transform', `translate(${boardPosition(place.capital.position, place).join(' ')})`)
-      }
+    }
+    for (const capital of activeRound.capitalTargets.filter(capital => capital.inInset)) {
+      capital.marker.setAttribute('transform', `translate(${boardPosition(capital.position, capital).join(' ')})`)
     }
     for (const landmark of activeRound.landmarks.filter(landmark => landmark.inInset)) {
       const position = boardPosition(landmark.position ?? [0, 0], landmark)
@@ -506,7 +499,7 @@ export function mountGame(root, rounds) {
     popupAnimation?.cancel()
     closeExpertAnswer()
     placeLayer.replaceChildren(...activeRound.places.map(place => place.outline))
-    capitalLayer.replaceChildren(...activeRound.capitalPlaces.map(place => place.capitalMarker))
+    capitalLayer.replaceChildren(...activeRound.capitalTargets.map(capital => capital.marker))
     const roundLandmarks = activeRound.landmarks ?? []
     for (const landmark of roundLandmarks) landmark.marker.classList.remove('placed')
     landmarkLayer.replaceChildren(...roundLandmarks.map(landmark => landmark.marker))
@@ -540,7 +533,8 @@ export function mountGame(root, rounds) {
     const place = phaseTargets[targetIndex]
     expertQuestion.textContent = kind === 'place'
       ? `Name this ${activeRound.pieceName ?? 'place'}`
-      : `What is the capital of ${place.name}?`
+      : place.capitals.length === 1 ? `What is the capital of ${place.name}?`
+        : `Name a capital of ${place.name} (${place.capitals.length - remainingExpertCapitals.length + 1} of ${place.capitals.length})`
     expertResponse.value = ''
     expertAnswerFeedback.textContent = ''
     expertAnswerForm.hidden = false
@@ -551,6 +545,7 @@ export function mountGame(root, rounds) {
   function closeExpertAnswer() {
     if (expertAnswerKind) expertResponse.blur()
     expertAnswerKind = null
+    remainingExpertCapitals = []
     expertAnswerForm.hidden = true
     expertResponse.value = ''
     expertAnswerFeedback.textContent = ''
@@ -566,14 +561,19 @@ export function mountGame(root, rounds) {
     if (!expertAnswerKind) return
     const place = phaseTargets[targetIndex]
     const isPlaceName = expertAnswerKind === 'place'
-    const expected = isPlaceName ? place.name : place.capital.name
-    if (normalizeAnswer(expertResponse.value) !== normalizeAnswer(expected)) {
+    const answer = normalizeAnswer(expertResponse.value)
+    const matchedTarget = (isPlaceName ? [place] : remainingExpertCapitals)
+      .find(target => normalizeAnswer(target.name) === answer)
+    if (!matchedTarget) {
       expertAnswerFeedback.textContent = 'Try again.'
       return
     }
-    labelLayer.append(isPlaceName ? place.text : place.capitalText)
+    labelLayer.append(matchedTarget.text)
     layoutLabels()
-    if (isPlaceName && place.capital) {
+    remainingExpertCapitals = isPlaceName
+      ? place.capitals
+      : remainingExpertCapitals.filter(capital => capital !== matchedTarget)
+    if (remainingExpertCapitals.length) {
       openExpertAnswer('capital')
       return
     }
@@ -665,7 +665,7 @@ export function mountGame(root, rounds) {
     for (const landmark of activeRound.landmarks) landmark.marker.classList.add('placed')
     labelLayer.append(
       ...activeRound.places.map(place => place.text),
-      ...activeRound.capitalPlaces.map(place => place.capitalText),
+      ...activeRound.capitalTargets.map(capital => capital.text),
       ...activeRound.landmarks.map(landmark => landmark.text),
     )
     layoutLabels()
@@ -675,9 +675,9 @@ export function mountGame(root, rounds) {
     if (activeRound.landmarks.length) {
       phase = 'landmark'
       phaseTargets = activeRound.landmarks
-    } else if (activeRound.capitalPlaces.length) {
+    } else if (activeRound.capitalTargets.length) {
       phase = 'capital'
-      phaseTargets = activeRound.capitalPlaces
+      phaseTargets = activeRound.capitalTargets
     }
     targetIndex = phaseTargets.length
     updateProgress()
@@ -719,9 +719,9 @@ export function mountGame(root, rounds) {
       return link
     }))
     const pieceName = activeRound.pieceName ?? 'place'
-    const capitalsText = activeRound.capitalPlaces.length ? ' and capitals' : ''
+    const capitalsText = activeRound.capitalTargets.length ? ' and capitals' : ''
     instructions.textContent = (playerSettings.expertMode
-      ? `Match each ${pieceName} shape, then type its name${activeRound.capitalPlaces.length ? ' and capital' : ''}.`
+      ? `Match each ${pieceName} shape, then type its name${activeRound.capitalTargets.length ? ' and capital' : ''}.`
       : `Match the ${pieceName} shapes, then place their names${capitalsText}.`) +
       (activeRound.landmarks?.length ? ' Finish the round with its landmarks.' : '')
     phase = 'shape'
@@ -745,7 +745,7 @@ export function mountGame(root, rounds) {
       return target.courses.some(course => nearCourse([targetSpaceX, targetSpaceY], course, 22))
     }
     if (phase === 'capital' || phase === 'landmark') {
-      const [targetX, targetY] = phase === 'capital' ? target.capital.position : target.position
+      const [targetX, targetY] = target.position
       return Math.hypot(targetSpaceX - targetX, targetSpaceY - targetY) < 2 * capitalRadius + capitalDropTolerance
     }
     const piece = phase === 'name' ? star : target.piece
@@ -798,21 +798,17 @@ export function mountGame(root, rounds) {
     }
 
     fallingMarker.style.display = 'none'
-    if (phase === 'landmark') {
-      target.marker.classList.add('placed')
-      labelLayer.append(target.text)
-    } else {
-      labelLayer.append(phase === 'capital' ? target.capitalText : target.text)
-    }
+    if (phase === 'landmark') target.marker.classList.add('placed')
+    labelLayer.append(target.text)
     layoutLabels()
     targetIndex += 1
     updateProgress()
 
     if (targetIndex === phaseTargets.length) {
-      if (phase === 'name' && activeRound.capitalPlaces.length) {
+      if (phase === 'name' && activeRound.capitalTargets.length) {
         phase = 'capital'
         targetIndex = 0
-        phaseTargets = shuffle(activeRound.capitalPlaces)
+        phaseTargets = shuffle(activeRound.capitalTargets)
         roundStatus.textContent = 'Place the capitals'
         feedback.textContent = 'All names placed. Match each capital to its circled star.'
         updateProgress()
@@ -820,13 +816,12 @@ export function mountGame(root, rounds) {
         return
       }
       if (phase !== 'landmark' && startLandmarkPhase()) return
-      const placedName = phase === 'capital' ? target.capital.name : target.name
-      completeRound(`${placedName} placed. Round complete!`)
+      completeRound(`${target.name} placed. Round complete!`)
       return
     }
 
     feedback.textContent = phase === 'landmark' ? `${target.name} placed. Here comes the next landmark.` : phase === 'capital'
-      ? `Correct. ${target.capital.name} placed. Here comes the next capital.`
+      ? `Correct. ${target.name} placed. Here comes the next capital.`
       : `Correct. That’s ${target.name}. Here comes the next name.`
     spawnPiece()
   }
@@ -836,7 +831,7 @@ export function mountGame(root, rounds) {
     lastFrameAtMs = now
     if (returnToTripAtMs !== null && now >= returnToTripAtMs) {
       showLevelMenu()
-      ;(levelMenuEntries.get(nextTripLevel())?.button ?? selectedLevelButton).focus()
+      if (!levelMenuView.focusLevel(nextTripLevel())) selectedLevelButton.focus()
     }
 
     if (phase !== 'ready' && phase !== 'complete') showScore(now)
@@ -861,7 +856,7 @@ export function mountGame(root, rounds) {
       drawPiece()
     }
 
-    requestAnimationFrame(animate)
+    animationFrame = requestAnimationFrame(animate)
   }
 
   function bestTimeFor(level) {
@@ -876,14 +871,8 @@ export function mountGame(root, rounds) {
     return null
   }
 
-  function showBestTime(display, seconds) {
-    display.hidden = seconds === null
-    display.textContent = seconds === null ? '' : `Best ${formatTime(seconds)}`
-  }
-
   function recordBestTime(level, seconds) {
-    const display = bestTimeDisplays.get(level)
-    if (!display) return
+    if (level.menuStyle === 'compact') return
     const previousBest = bestTimeFor(level)
     if (previousBest !== null && seconds >= previousBest) return
     sessionBestTimes.set(level.bestTimeKey, seconds)
@@ -892,117 +881,10 @@ export function mountGame(root, rounds) {
     } catch {
       // The current session still shows the new best.
     }
-    showBestTime(display, seconds)
+    levelMenuView.showBestTime(level, seconds)
   }
 
-  function createAtlasPreview(level) {
-    const preview = document.createElementNS(svgNamespace, 'svg')
-    preview.classList.add('atlas-preview')
-    preview.setAttribute('aria-hidden', 'true')
-    let left = Infinity
-    let top = Infinity
-    let right = -Infinity
-    let bottom = -Infinity
-    for (const place of level.places) {
-      for (const [x, y] of place.polygons.flat(2)) {
-        left = Math.min(left, x)
-        top = Math.min(top, y)
-        right = Math.max(right, x)
-        bottom = Math.max(bottom, y)
-      }
-      const outline = place.outline.cloneNode()
-      outline.style.fill = place.color
-      preview.append(outline)
-    }
-    for (const landmark of level.landmarks.filter(landmark => landmark.polygons || landmark.courses)) {
-      for (const [x, y] of landmark.polygons?.flat(2) ?? landmark.courses.flat()) {
-        left = Math.min(left, x)
-        top = Math.min(top, y)
-        right = Math.max(right, x)
-        bottom = Math.max(bottom, y)
-      }
-      preview.append(landmark.marker.cloneNode(true))
-    }
-    const padding = Math.max(right - left, bottom - top) * 0.075
-    preview.setAttribute('viewBox', `${left - padding} ${top - padding} ${right - left + 2 * padding} ${bottom - top + 2 * padding}`)
-    return preview
-  }
-
-  function createAtlasMenu(atlas) {
-    const section = document.createElement('section')
-    section.className = 'atlas-menu'
-    const map = document.createElementNS(svgNamespace, 'svg')
-    map.classList.add('atlas-map')
-    map.setAttribute('viewBox', '0 0 920 720')
-    map.setAttribute('aria-hidden', 'true')
-    for (const frame of atlas.insetFrames) {
-      const outline = document.createElementNS(svgNamespace, 'rect')
-      outline.classList.add('atlas-inset')
-      for (const [attribute, value] of Object.entries(frame)) outline.setAttribute(attribute, value)
-      map.append(outline)
-    }
-    const regionLayer = document.createElementNS(svgNamespace, 'g')
-    const regionLabelLayer = document.createElementNS(svgNamespace, 'g')
-    regionLabelLayer.classList.add('atlas-region-labels')
-    map.append(regionLayer, regionLabelLayer)
-    const sidebar = document.createElement('div')
-    sidebar.className = 'atlas-sidebar'
-    const heading = document.createElement('h2')
-    heading.textContent = atlas.title
-    const regionList = document.createElement('div')
-    regionList.className = 'atlas-region-list'
-    sidebar.append(heading, regionList)
-    section.append(map, sidebar)
-    levelCardList.before(section)
-    return { regionLayer, regionLabelLayer, regionList, regionCount: 0 }
-  }
-
-  function addAtlasRegion(level, button) {
-    const atlas = level.atlas
-    if (!atlasMenus.has(atlas)) atlasMenus.set(atlas, createAtlasMenu(atlas))
-    const menu = atlasMenus.get(atlas)
-    const colors = ['#a6b990', '#deaf74', '#a2bfca', '#dca58f', '#c6afc4', '#d5c781']
-    const color = colors[menu.regionCount % colors.length]
-    menu.regionCount += 1
-
-    const region = document.createElementNS(svgNamespace, 'g')
-    region.classList.add('atlas-region')
-    region.style.setProperty('--region-color', color)
-    const places = level.places.map(place => atlas.placesById.get(place.id))
-    for (const place of places) {
-      const outline = document.createElementNS(svgNamespace, 'path')
-      outline.setAttribute('d', pathData(place.polygons))
-      outline.setAttribute('fill-rule', 'evenodd')
-      region.append(outline)
-    }
-    const label = document.createElementNS(svgNamespace, 'text')
-    const labelPlaces = level.places.filter(place => !place.inInset).map(place => atlas.placesById.get(place.id))
-    const anchorPlaces = labelPlaces.length ? labelPlaces : places
-    const labelPosition = anchorPlaces.reduce(([sumX, sumY], { label: [x, y] }) => [sumX + x, sumY + y], [0, 0])
-    label.setAttribute('x', labelPosition[0] / anchorPlaces.length)
-    label.setAttribute('y', labelPosition[1] / anchorPlaces.length)
-    label.textContent = level.atlasLabel ?? level.title
-    menu.regionLabelLayer.append(label)
-
-    button.className = 'atlas-region-button'
-    button.style.setProperty('--region-color', color)
-    const highlight = active => {
-      region.classList.toggle('is-highlighted', active)
-      button.classList.toggle('is-highlighted', active)
-    }
-    region.addEventListener('click', () => { if (!button.disabled) button.click() })
-    for (const control of [region, button]) {
-      control.addEventListener('pointerenter', () => highlight(true))
-      control.addEventListener('pointerleave', () => highlight(false))
-    }
-    button.addEventListener('focus', () => highlight(true))
-    button.addEventListener('blur', () => highlight(false))
-    menu.regionLayer.append(region)
-    menu.regionList.append(button)
-    return region
-  }
-
-  window.addEventListener('keydown', event => {
+  listen(window, 'keydown', event => {
     if (gameView.hidden || event.target?.closest?.('input')) return
     handleCompletionKeys(event)
     if (event.code === 'Space' && !event.target.closest?.('button')) {
@@ -1014,102 +896,78 @@ export function mountGame(root, rounds) {
       pressedKeys.add(event.key)
     }
   })
-  window.addEventListener('keyup', event => releaseMovement(event.key))
-  window.addEventListener('blur', () => {
+  listen(window, 'keyup', event => releaseMovement(event.key))
+  listen(window, 'blur', () => {
     clearMovement()
     completionKeyIndex = 0
   })
-  startButton.addEventListener('click', () => {
+  listen(startButton, 'click', () => {
     startRound()
     startButton.blur()
   })
-  root.querySelector('#place').addEventListener('click', placePiece)
-  expertAnswerForm.addEventListener('submit', submitExpertAnswer)
+  listen(root.querySelector('#place'), 'click', placePiece)
+  listen(expertAnswerForm, 'submit', submitExpertAnswer)
 
   for (const button of root.querySelectorAll('[data-steer]')) {
-    button.addEventListener('pointerdown', event => {
+    listen(button, 'pointerdown', event => {
       button.setPointerCapture(event.pointerId)
       pressedKeys.add(button.dataset.steer)
     })
-    button.addEventListener('lostpointercapture', () => releaseMovement(button.dataset.steer))
+    listen(button, 'lostpointercapture', () => releaseMovement(button.dataset.steer))
   }
 
   for (const level of rounds) {
     level.places.forEach(preparePlace)
-    level.capitalPlaces = level.places.filter(place => place.capital)
+    level.capitalTargets = level.places.flatMap(place => place.capitals)
     level.landmarks?.forEach(prepareLandmark)
-
-    const button = document.createElement('button')
-    button.type = 'button'
-    const compact = level.menuStyle === 'compact'
-    button.className = compact ? 'practice-level' : 'level-card'
-    const title = document.createElement('strong')
-    title.textContent = level.title
-    const detail = document.createElement('span')
-    detail.textContent = level.summary ?? `${level.places.length} ${level.places.length === 1 ? level.pieceName ?? 'place' : level.piecePlural ?? 'places'}`
-    if (compact) {
-      button.append(title, detail)
-      practiceLevels.hidden = false
-      practiceLevels.append(button)
-    } else {
-      const caption = document.createElement('span')
-      caption.className = 'atlas-caption'
-      const details = document.createElement('span')
-      details.className = 'atlas-details'
-      const bestTime = document.createElement('span')
-      bestTime.className = 'atlas-best'
-      showBestTime(bestTime, bestTimeFor(level))
-      bestTimeDisplays.set(level, bestTime)
-      details.append(detail, bestTime)
-      caption.append(title, details)
-      if (level.atlas) {
-        button.append(caption)
-        levelMenuEntries.set(level, { button, region: addAtlasRegion(level, button) })
-      } else {
-        button.append(createAtlasPreview(level), caption)
-        levelCardList.append(button)
-        levelMenuEntries.set(level, { button })
-      }
-    }
-    button.addEventListener('click', () => { if (!button.disabled) selectRound(level, button) })
   }
+  const levelMenuView = createLevelMenu(root, rounds, { onSelect: selectRound, bestTimeFor, formatTime, signal })
 
-  backToMapButton.addEventListener('click', () => {
+  listen(backToMapButton, 'click', () => {
     showLevelMenu()
     selectedLevelButton.focus()
   })
   const roadTripButton = root.querySelector('#open-road-trip')
   roadTripButton.disabled = tripLevels.length === 0
-  roadTripButton.addEventListener('click', () => {
+  listen(roadTripButton, 'click', () => {
     showLevelMenu('trip')
     const firstLevel = nextTripLevel() ?? tripLevels[0]
-    levelMenuEntries.get(firstLevel)?.button.focus()
+    levelMenuView.focusLevel(firstLevel)
   })
   const levelSelectButton = root.querySelector('#open-level-select')
-  levelSelectButton.addEventListener('click', () => {
+  listen(levelSelectButton, 'click', () => {
     showLevelMenu('select')
     root.querySelector('#back-to-main-menu').focus()
   })
-  root.querySelector('#back-to-main-menu').addEventListener('click', () => {
+  listen(root.querySelector('#back-to-main-menu'), 'click', () => {
     levelMenu.hidden = true
     mainMenu.hidden = false
     ;(menuMode === 'trip' ? roadTripButton : levelSelectButton).focus()
   })
-  settingsButton.addEventListener('click', () => {
+  listen(settingsButton, 'click', () => {
     showPlayerSettings()
     mainMenu.hidden = true
     settingsMenu.hidden = false
     dropSpeedInput.focus()
   })
-  root.querySelector('#settings-back').addEventListener('click', () => {
+  listen(root.querySelector('#settings-back'), 'click', () => {
     settingsMenu.hidden = true
     mainMenu.hidden = false
     settingsButton.focus()
   })
-  dropSpeedInput.addEventListener('input', savePlayerSettings)
-  expertModeInput.addEventListener('change', savePlayerSettings)
-  retroModeInput.addEventListener('change', savePlayerSettings)
+  listen(dropSpeedInput, 'input', savePlayerSettings)
+  listen(expertModeInput, 'change', savePlayerSettings)
+  listen(retroModeInput, 'change', savePlayerSettings)
   updateLevelMenu()
-  new ResizeObserver(updateBoardViewport).observe(board)
-  requestAnimationFrame(animate)
+  const resizeObserver = new ResizeObserver(updateBoardViewport)
+  resizeObserver.observe(board)
+  animationFrame = requestAnimationFrame(animate)
+
+  return () => {
+    eventController.abort()
+    resizeObserver.disconnect()
+    cancelAnimationFrame(animationFrame)
+    timerFlash?.cancel()
+    popupAnimation?.cancel()
+  }
 }
