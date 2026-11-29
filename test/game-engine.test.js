@@ -1,0 +1,349 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { mountMapDrop } from '../engine/index.js'
+import { mockGameDom } from '../test-support/game-dom.js'
+
+const rectangle = (left, top, right, bottom) => [
+  [left, top], [right, top], [right, bottom], [left, bottom], [left, top],
+]
+
+function practicePack({ capital = false, landmarks = {}, inset } = {}) {
+  return {
+    manifest: {
+      title: 'Engine Practice',
+      landmarks: Object.keys(landmarks),
+      layout: { coordinateSpace: 'board' },
+      inset,
+    },
+    boundaries: {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        id: 'practice',
+        properties: {
+          name: 'Practice Place',
+          ...(capital && { capital: { name: 'Practice Capital', coordinates: [460, 300] } }),
+        },
+        geometry: { type: 'Polygon', coordinates: [rectangle(350, 220, 570, 420)] },
+      }],
+    },
+    landmarks,
+  }
+}
+
+function piecePosition(game, selector = '#piece') {
+  const transform = game.element(selector).getAttribute('transform')
+  return transform.slice('translate('.length, -1).split(' ').map(Number)
+}
+
+function fallTo(game, y, selector = '#piece') {
+  for (let frame = 0; frame < 420; frame += 1) {
+    if (piecePosition(game, selector)[1] >= y) return
+    game.advance(20)
+  }
+  assert.fail(`The piece never reached y=${y}`)
+}
+
+function startPractice(game, options) {
+  mountMapDrop(game.root, [practicePack(options)])
+  game.element('#open-level-select').click()
+  game.element('#level-list').children[0].click()
+  game.element('#start').click()
+}
+
+const text = (game, selector) => game.element(selector).textContent
+const place = game => game.element('#place').click()
+
+test('plays shapes, names, capitals, and point, river and lake landmarks to completion', context => {
+  const game = mockGameDom(context)
+  startPractice(game, {
+    capital: true,
+    landmarks: {
+      peak: { name: 'Peak', kind: 'mountain', coordinates: [460, 300] },
+      river: { name: 'River', course: [[400, 300], [520, 300]] },
+      lake: { name: 'Lake', polygons: [[rectangle(445, 285, 475, 315)]] },
+    },
+  })
+  assert.equal(text(game, '#activity'), 'Match the shapes')
+  fallTo(game, 250)
+  game.keydown(' ')
+  assert.equal(text(game, '#activity'), 'Place the names')
+  fallTo(game, 280, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#activity'), 'Place the capitals')
+  fallTo(game, 300, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#activity'), 'Place the landmarks')
+  for (let target = 0; target < 3; target += 1) {
+    fallTo(game, 300, '#name-piece')
+    place(game)
+  }
+  assert.equal(text(game, '#count'), '3 / 3')
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.equal(text(game, '#miss-count'), '0')
+  assert.equal(game.element('#labels').children.length, 5)
+  assert.ok(game.element('#landmarks').children.every(marker => marker.classList.has('placed')))
+})
+
+test('counts misses, leaves fall-through free, freezes the finish time, and resets on replay', context => {
+  const game = mockGameDom(context)
+  startPractice(game)
+  game.advance(1000)
+  game.keydown(' ', { repeat: true })
+  assert.equal(text(game, '#miss-count'), '0')
+  game.keydown(' ')
+  assert.equal(text(game, '#elapsed-time'), '0:01')
+  assert.equal(text(game, '#adjusted-time'), '0:11')
+  assert.equal(text(game, '#miss-count'), '1')
+  assert.equal(text(game, '#miss-popup'), '+10 sec')
+  assert.equal(game.element('#adjusted-time').animations[0].keyframes[0].color, 'var(--penalty)')
+  place(game)
+  assert.equal(text(game, '#adjusted-time'), '0:21')
+  assert.ok(game.element('#miss-popup').animations[0].canceled)
+
+  game.advance(7200)
+  assert.equal(text(game, '#feedback'), 'The same piece is falling again.')
+  assert.equal(text(game, '#miss-count'), '2')
+  fallTo(game, 250)
+  place(game)
+  fallTo(game, 280, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  const finalScore = text(game, '#adjusted-time')
+  assert.equal(text(game, '#elapsed-time'), '0:13')
+  assert.equal(finalScore, '0:33')
+  assert.deepEqual([...game.storage.values()], ['33'])
+  game.advance(4000)
+  assert.equal(text(game, '#adjusted-time'), finalScore)
+  game.element('#start').click()
+  assert.equal(text(game, '#adjusted-time'), '0:00')
+  assert.equal(text(game, '#miss-count'), '0')
+  assert.equal(game.element('#labels').children.length, 0)
+})
+
+test('held steering accelerates and touch fast-fall stops on pointer release', context => {
+  const game = mockGameDom(context)
+  startPractice(game)
+  const startX = piecePosition(game)[0]
+  game.keydown('ArrowRight')
+  game.advance(20)
+  const firstNudge = piecePosition(game)[0] - startX
+  game.advance(280)
+  const beforeFastNudge = piecePosition(game)[0]
+  game.advance(20)
+  assert.ok(piecePosition(game)[0] - beforeFastNudge > 2 * firstNudge)
+  game.keyup('ArrowRight')
+  game.keydown('ArrowLeft')
+  const beforeReversal = piecePosition(game)[0]
+  game.advance(20)
+  assert.ok(Math.abs(beforeReversal - piecePosition(game)[0] - firstNudge) < 0.001)
+  game.blur()
+
+  const down = game.touchButtons.ArrowDown
+  down.emit('pointerdown', { pointerId: 4 })
+  assert.equal(down.capturedPointer, 4)
+  game.advance(300)
+  const beforeFastFall = piecePosition(game)
+  game.advance(20)
+  const afterFastFall = piecePosition(game)
+  assert.equal(afterFastFall[0], beforeFastFall[0])
+  assert.ok(afterFastFall[1] - beforeFastFall[1] > 5)
+  down.emit('lostpointercapture')
+  game.advance(20)
+  assert.ok(Math.abs(piecePosition(game)[1] - afterFastFall[1] - 86 * 0.02) < 0.001)
+})
+
+test('Settings defaults to speed 3, saves preferences, and applies speed 5 to base falling', context => {
+  const game = mockGameDom(context)
+  mountMapDrop(game.root, [practicePack({ capital: true })])
+  game.element('#open-settings').click()
+  assert.equal(game.element('#main-menu').hidden, true)
+  assert.equal(game.element('#settings-menu').hidden, false)
+  assert.equal(game.element('#drop-speed').value, '3')
+  assert.equal(game.element('#expert-mode').checked, false)
+  assert.equal(game.element('#retro-mode').checked, false)
+
+  game.element('#drop-speed').value = '5'
+  game.element('#drop-speed').emit('input')
+  game.element('#expert-mode').checked = true
+  game.element('#expert-mode').emit('change')
+  game.element('#retro-mode').checked = true
+  game.element('#retro-mode').emit('change')
+  assert.equal(text(game, '#drop-speed-value'), '5')
+  assert.deepEqual(JSON.parse(game.storage.get('map-drop:settings')), {
+    dropSpeed: 5, expertMode: true, retroMode: true,
+  })
+
+  game.element('#settings-back').click()
+  assert.equal(game.focusTracker.activeElement, game.element('#open-settings'))
+  game.element('#open-level-select').click()
+  game.element('#level-list').children[0].click()
+  game.element('#start').click()
+  const spawnY = piecePosition(game)[1]
+  game.advance(1000)
+  assert.ok(Math.abs(piecePosition(game)[1] - spawnY - 133) < 0.001)
+  fallTo(game, 250)
+  place(game)
+  assert.equal(text(game, '#activity'), 'Place the names')
+})
+
+test('Settings restores saved choices on load', context => {
+  const preferences = { dropSpeed: 1, expertMode: true, retroMode: true }
+  const game = mockGameDom(context, { storage: new Map([['map-drop:settings', JSON.stringify(preferences)]]) })
+  mountMapDrop(game.root, [practicePack()])
+  game.element('#open-settings').click()
+  assert.equal(game.element('#drop-speed').value, '1')
+  assert.equal(game.element('#expert-mode').checked, true)
+  assert.equal(game.element('#retro-mode').checked, true)
+})
+
+test('preview shortcut expires, stays unscored, and replay restores the score panel', context => {
+  const game = mockGameDom(context)
+  startPractice(game)
+  game.keydown('z')
+  game.advance(1100)
+  game.keydown('a')
+  game.keydown('k')
+  assert.equal(text(game, '#activity'), 'Match the shapes')
+  for (const key of ['z', 'a', 'k']) game.keydown(key)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.match(text(game, '#feedback'), /No score/)
+  assert.equal(game.element('#round-score').hidden, true)
+  assert.equal(game.storage.size, 0)
+  game.element('#start').click()
+  assert.equal(game.element('#round-score').hidden, false)
+  assert.equal(text(game, '#activity'), 'Match the shapes')
+})
+
+test('loads a saved best time and keeps it when a later run is slower', context => {
+  const storageKey = 'map-drop:best:' + JSON.stringify(['', 'Engine Practice'])
+  const storage = new Map([[storageKey, '2']])
+  const game = mockGameDom(context, { storage })
+  startPractice(game)
+  fallTo(game, 250)
+  place(game)
+  fallTo(game, 280, '#name-piece')
+  place(game)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  assert.equal(storage.get(storageKey), '2')
+  game.element('#back').click()
+  const card = game.element('#level-list').children[0]
+  assert.equal(card.children[1].children[1].children[1].textContent, 'Best 0:02')
+})
+
+const readUnitedStates = filename => JSON.parse(readFileSync(
+  new URL(`../levels/united-states/${filename}`, import.meta.url),
+  'utf8',
+))
+
+function tripPracticePacks() {
+  return ['First Region', 'Second Region', 'Debug'].map((title, index) => {
+    const pack = practicePack()
+    return {
+      ...pack,
+      folder: './practice-' + index,
+      manifest: { ...pack.manifest, title, ...(title === 'Debug' && { menuStyle: 'compact' }) },
+    }
+  })
+}
+
+function finishPractice(game) {
+  game.element('#start').click()
+  fallTo(game, 250)
+  place(game)
+  fallTo(game, 280, '#name-piece')
+  place(game)
+}
+
+test('Road Trip colors completed regions, unlocks them in order, and returns to the map', context => {
+  const game = mockGameDom(context)
+  mountMapDrop(game.root, tripPracticePacks())
+  game.element('#open-road-trip').click()
+  const [first, second] = game.element('#level-list').children
+  assert.equal(game.element('#main-menu').hidden, true)
+  assert.equal(game.element('#practice-levels').hidden, true)
+  assert.match(text(game, '#road-trip-progress'), /0 of 2.*First Region/)
+  assert.ok(first.classList.has('trip-uncolored') && first.classList.has('trip-next'))
+  assert.equal(second.disabled, true)
+  second.click()
+  assert.equal(game.element('#level-menu').hidden, false)
+
+  first.click()
+  for (const key of ['z', 'a', 'k']) game.keydown(key)
+  assert.equal(game.storage.has('map-drop:road-trip'), false)
+  game.advance(1800)
+  assert.equal(game.element('#level').hidden, false)
+  finishPractice(game)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  game.advance(1600)
+  assert.equal(game.element('#level-menu').hidden, false)
+  assert.match(text(game, '#road-trip-progress'), /1 of 2.*Second Region/)
+  assert.equal(first.classList.has('trip-uncolored'), false)
+  assert.ok(second.classList.has('trip-next') && !second.disabled)
+  assert.equal(game.focusTracker.activeElement, second)
+
+  second.click()
+  finishPractice(game)
+  game.advance(1600)
+  assert.match(text(game, '#road-trip-progress'), /Road Trip complete.*2 of 2/)
+  assert.ok([first, second].every(button => !button.classList.has('trip-uncolored')))
+  assert.equal(JSON.parse(game.storage.get('map-drop:road-trip')).length, 2)
+})
+
+test('saved trip progress resumes and standalone play stays separate', context => {
+  const firstRegionKey = JSON.stringify(['./practice-0', 'First Region'])
+  const progress = JSON.stringify([firstRegionKey])
+  const storage = new Map([['map-drop:road-trip', progress]])
+  const game = mockGameDom(context, { storage })
+  mountMapDrop(game.root, tripPracticePacks())
+  assert.equal(text(game, '#road-trip-button-title'), 'Continue Road Trip')
+  game.element('#open-level-select').click()
+  const [first, second] = game.element('#level-list').children
+  assert.ok([first, second].every(button => !button.disabled && !button.classList.has('trip-uncolored')))
+  assert.equal(game.element('#practice-levels').hidden, false)
+  second.click()
+  finishPractice(game)
+  game.advance(1600)
+  assert.equal(game.element('#level').hidden, false)
+  assert.equal(storage.get('map-drop:road-trip'), progress)
+  game.element('#back').click()
+  game.element('#back-to-main-menu').click()
+  game.element('#open-road-trip').click()
+  assert.match(text(game, '#road-trip-progress'), /1 of 2.*Second Region/)
+  assert.equal(first.classList.has('trip-uncolored'), false)
+  assert.ok(second.classList.has('trip-next'))
+})
+
+test('atlas labels paint above all region paths and atlas clicks open a playable board', context => {
+  const game = mockGameDom(context, { width: 1360 })
+  mountMapDrop(game.root, [{
+    manifest: readUnitedStates('level.json'),
+    boundaries: readUnitedStates('boundaries.geojson'),
+    landmarks: readUnitedStates('landmarks.json'),
+  }])
+  game.element('#open-level-select').click()
+  const [atlas] = game.element('#level-list').siblings
+  const [atlasMap, sidebar] = atlas.children
+  const [regionPaths, regionLabels] = atlasMap.children.slice(-2)
+  assert.equal(regionPaths.children.length, 6)
+  assert.equal(regionLabels.children.length, 6)
+  assert.ok(regionLabels.classList.has('atlas-region-labels'))
+  assert.ok(regionLabels.children.some(label => label.textContent === 'Central South'))
+  assert.ok(regionPaths.children.every(region => region.children.every(path => path.tagName === 'path')))
+
+  const [northwestButton] = sidebar.children[1].children
+  regionPaths.children[0].click()
+  assert.match(text(game, '#round-title'), /Pacific Northwest/)
+  assert.equal(game.element('#board').getAttribute('viewBox'), '-220 0 1360 720')
+  assert.equal(game.element('#inset').children[0].getAttribute('x'), '-180')
+  for (const key of ['z', 'a', 'k']) game.keydown(key)
+  const alaskaLabel = game.element('#labels').children.find(label => label.textContent === 'AK')
+  assert.ok(Number(alaskaLabel.getAttribute('x')) < 0)
+  game.resize(920, 720)
+  assert.equal(game.element('#board').getAttribute('viewBox'), '0 0 920 720')
+  assert.ok(Number(alaskaLabel.getAttribute('x')) > 0)
+  assert.equal(text(game, '#activity'), 'Level complete')
+  game.element('#back').click()
+  assert.equal(game.focusTracker.activeElement, northwestButton)
+})

@@ -21,8 +21,9 @@
 }
 .map-drop, .map-drop * { box-sizing: border-box; }
 .map-drop [hidden] { display: none !important; }
-.map-drop { min-height: 100dvh; max-width: 1740px; margin: auto; padding: 0 clamp(18px, 3vw, 56px) 24px; }
-.map-drop:has(#level:not([hidden])) { max-width: none; padding: 0 clamp(12px, 1.5vw, 28px) 8px; }
+.map-drop { position: relative; min-height: 100dvh; max-width: 1740px; margin: auto; padding: 0 clamp(18px, 3vw, 56px) 32px; }
+.map-drop:has(#level:not([hidden])) { max-width: none; padding: 0 clamp(12px, 1.5vw, 28px) 32px; }
+.map-drop-footer { position: absolute; inset-inline-end: clamp(12px, 1.5vw, 28px); bottom: 8px; color: var(--muted); font-size: .75rem; }
 .map-drop:has(#level:not([hidden])) .masthead { min-height: 48px; }
 .masthead {
   display: flex;
@@ -49,8 +50,91 @@
   padding-top: 12px;
 }
 .intro { padding-top: 18px; }
+.map-drop:has(:is(#main-menu, #level-menu, #settings-menu):not([hidden])) {
+  max-width: none;
+  background:
+    radial-gradient(ellipse at 48% 44%, #f8efd9be, #f8efd952 78%),
+    url('./assets/road-atlas-cover.jpg') center / cover no-repeat,
+    var(--paper);
+}
+.map-drop:has(#main-menu:not([hidden])) .masthead { max-width: 1280px; margin-inline: auto; }
+.main-menu {
+  display: grid;
+  align-content: center;
+  max-width: 980px;
+  min-height: max(520px, calc(100dvh - 100px));
+  margin-inline: auto;
+  padding-block: 45px 90px;
+}
+#main-menu-title {
+  position: relative;
+  width: fit-content;
+  margin: 0 0 clamp(28px, 6vw, 58px);
+  padding-right: .64em;
+  font-size: clamp(3.4rem, 11vw, 9.75rem);
+  font-weight: 900;
+  letter-spacing: -.075em;
+  line-height: .85;
+  text-shadow: 2px 2px var(--paper-light);
+}
+#main-menu-title em { color: var(--accent); font-weight: inherit; }
+.cover-pin {
+  position: absolute;
+  right: .04em;
+  top: -.08em;
+  width: .35em;
+  height: .35em;
+  border: .035em solid var(--accent);
+  border-radius: 50% 50% 50% 8%;
+  background: radial-gradient(circle, var(--accent) 0 22%, var(--paper-light) 24% 100%);
+  box-shadow: 2px 2px var(--paper-light);
+  transform: rotate(-45deg);
+}
+.main-menu-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.main-menu-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 104px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper-light);
+  box-shadow: 0 5px 0 #634c2e2d, 0 10px 20px #503f2318;
+  color: var(--ink);
+  text-align: left;
+}
+.main-menu-option:hover { background-color: var(--paper-edge); }
+.main-menu-option::after { content: '→'; font: 700 1.65rem Georgia, serif; }
+.cover-action-copy { display: grid; gap: 8px; }
+.main-menu-option strong { font: 700 clamp(1.5rem, 3vw, 2.4rem) Georgia, "Times New Roman", serif; }
+.cover-action-copy > span { color: var(--muted); font-size: .95rem; font-weight: 500; line-height: 1.4; }
+#open-road-trip { background: var(--accent); color: var(--paper-light); border-color: var(--accent-hover); }
+#open-road-trip:hover { background: var(--accent-hover); }
+#open-road-trip .cover-action-copy > span { color: #f6e8d2; }
+@media (max-width: 580px) {
+  .main-menu { min-height: 0; padding-block: 70px 45px; }
+  #main-menu-title { margin-bottom: 30px; }
+  .main-menu-options { grid-template-columns: 1fr; }
+}
+.settings-menu { max-width: 620px; margin: 0 auto; padding-block: clamp(30px, 7vh, 80px); }
+.settings-menu h1 { margin: 0 0 24px; }
+.settings-panel { border: 1px solid var(--line); border-radius: 4px; background: var(--paper-light); box-shadow: 0 5px 0 #634c2e2d; }
+.setting-row { display: block; padding: 20px 24px; }
+.setting-row + .setting-row { border-top: 1px solid var(--line); }
+.setting-row label, .setting-row strong { font: 700 1.3rem Georgia, "Times New Roman", serif; }
+.setting-row p, .setting-row small { display: block; margin: 6px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.speed-control { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.speed-control input { width: 100%; accent-color: var(--accent); }
+.speed-control output { min-width: 2.1rem; font-weight: 750; text-align: center; }
+.setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 20px; cursor: pointer; }
+.setting-toggle input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
 #level-menu { max-width: 1080px; margin: 0 auto; padding-top: clamp(24px, 5vh, 56px); }
 #level-menu h1 { margin: 0 0 26px; font-size: clamp(2.5rem, 5vw, 4.2rem); }
+.menu-back { margin-bottom: 22px; color: var(--muted); background: transparent; border-color: var(--line); }
+.menu-back:hover { color: var(--ink); background: var(--paper-edge); }
+.road-trip-progress { margin: -12px 0 22px; color: var(--muted); font-weight: 650; }
 #level-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
 #level-list:empty { display: none; }
 .atlas-menu {
@@ -76,7 +160,14 @@
 .atlas-region { cursor: pointer; }
 .atlas-region path { fill: var(--region-color); stroke: #675c44; stroke-width: 1; stroke-linejoin: round; }
 .atlas-region.is-highlighted path { filter: saturate(1.24); stroke: var(--accent); stroke-width: 1.6; }
-.atlas-region text { fill: var(--ink); text-anchor: middle; font: 700 17px Georgia, "Times New Roman", serif; pointer-events: none; }
+.atlas-region.trip-uncolored path { fill: #eee5ce; stroke: var(--line); }
+.atlas-region.trip-next path { stroke: var(--accent); stroke-width: 2.4; }
+.atlas-region.trip-locked { cursor: default; pointer-events: none; }
+.level-card.trip-uncolored .atlas-preview { filter: grayscale(1); }
+.atlas-region-button.trip-uncolored { border-left-color: var(--line); }
+.atlas-region-button.trip-next, .level-card.trip-next { border-color: var(--accent); }
+.atlas-region-button:disabled, .level-card:disabled { cursor: default; box-shadow: none; opacity: .7; }
+.atlas-region-labels { fill: var(--ink); text-anchor: middle; font: 700 17px Georgia, "Times New Roman", serif; pointer-events: none; }
 .atlas-sidebar { padding: 22px 18px; border-left: 3px double var(--line); }
 .atlas-sidebar h2 { margin: 0 0 16px; font: 700 1.55rem Georgia, "Times New Roman", serif; }
 .atlas-region-list { display: grid; gap: 7px; }

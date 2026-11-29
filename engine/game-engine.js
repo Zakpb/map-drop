@@ -1,4 +1,5 @@
 import polygonClipping from 'polygon-clipping'
+import { matchesAreaTarget, nearCourse, pointInPolygon } from './drop-targets.js'
 
 export function mountGame(root, rounds) {
   const baseBoardWidth = 920
@@ -17,12 +18,31 @@ export function mountGame(root, rounds) {
   const placeLayer = root.querySelector('#map')
   const insetLayer = root.querySelector('#inset')
   const levelMenu = root.querySelector('#level-menu')
+  const mainMenu = root.querySelector('#main-menu')
+  const settingsMenu = root.querySelector('#settings-menu')
+  const settingsButton = root.querySelector('#open-settings')
+  const dropSpeedInput = root.querySelector('#drop-speed')
+  const dropSpeedValue = root.querySelector('#drop-speed-value')
+  const expertModeInput = root.querySelector('#expert-mode')
+  const retroModeInput = root.querySelector('#retro-mode')
+  const settingsStorageKey = 'map-drop:settings'
+  const fallSpeeds = [52, 69, 86, 108, 133]
+  let playerSettings = loadPlayerSettings()
+  const menuTitle = root.querySelector('#menu-title')
+  const roadTripProgress = root.querySelector('#road-trip-progress')
+  const roadTripButtonTitle = root.querySelector('#road-trip-button-title')
   const gameView = root.querySelector('#level')
+  const backToMapButton = root.querySelector('#back')
   const levelCardList = root.querySelector('#level-list')
   const practiceLevels = root.querySelector('#practice-levels')
   const atlasMenus = new Map()
   const bestTimeDisplays = new Map()
   const sessionBestTimes = new Map()
+  const tripLevels = rounds.filter(level => level.menuStyle !== 'compact')
+  const levelMenuEntries = new Map()
+  const roadTripStorageKey = 'map-drop:road-trip'
+  let menuMode = 'select'
+  let returnToTripAtMs = null
   const instructions = root.querySelector('.instructions')
   const mapSources = root.querySelector('#map-sources')
   let selectedLevelButton
@@ -67,6 +87,105 @@ export function mountGame(root, rounds) {
   let steeringHeldSeconds = 0
   let fastFallHeldSeconds = 0
   let fallingLabelHalfWidth = 0
+  const completedTripLevels = loadTripProgress()
+
+  function loadPlayerSettings() {
+    let saved
+    try {
+      saved = JSON.parse(window.localStorage.getItem(settingsStorageKey))
+    } catch {
+      // Defaults work even if stored settings are unavailable or invalid.
+    }
+    const speed = saved?.dropSpeed
+    return {
+      dropSpeed: Number.isInteger(speed) && speed >= 1 && speed <= fallSpeeds.length ? speed : 3,
+      expertMode: saved?.expertMode === true,
+      retroMode: saved?.retroMode === true,
+    }
+  }
+
+  function showPlayerSettings() {
+    dropSpeedInput.value = String(playerSettings.dropSpeed)
+    dropSpeedValue.textContent = String(playerSettings.dropSpeed)
+    expertModeInput.checked = playerSettings.expertMode
+    retroModeInput.checked = playerSettings.retroMode
+  }
+
+  function savePlayerSettings() {
+    playerSettings = {
+      dropSpeed: Number(dropSpeedInput.value),
+      expertMode: expertModeInput.checked,
+      retroMode: retroModeInput.checked,
+    }
+    dropSpeedValue.textContent = String(playerSettings.dropSpeed)
+    try {
+      window.localStorage.setItem(settingsStorageKey, JSON.stringify(playerSettings))
+    } catch {
+      // Keep preferences for the current session if storage is unavailable.
+    }
+  }
+
+  function loadTripProgress() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(roadTripStorageKey))
+      return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [])
+    } catch {
+      return new Set()
+    }
+  }
+
+  function nextTripLevel() {
+    return tripLevels.find(level => !completedTripLevels.has(level.bestTimeKey))
+  }
+
+  function updateLevelMenu() {
+    const isRoadTrip = menuMode === 'trip'
+    const completedCount = tripLevels.filter(level => completedTripLevels.has(level.bestTimeKey)).length
+    const nextLevel = nextTripLevel()
+    roadTripButtonTitle.textContent = completedCount
+      ? (nextLevel ? 'Continue Road Trip' : 'View Road Trip') : 'Road Trip'
+    menuTitle.textContent = isRoadTrip ? 'Road Trip' : 'Select a level'
+    roadTripProgress.hidden = !isRoadTrip
+    roadTripProgress.textContent = nextLevel
+      ? `${completedCount} of ${tripLevels.length} regions completed · Next: ${nextLevel.title}`
+      : `Road Trip complete · ${completedCount} of ${tripLevels.length} regions`
+    practiceLevels.hidden = isRoadTrip || practiceLevels.children.length === 0
+    for (const [level, { button, region }] of levelMenuEntries) {
+      const completed = completedTripLevels.has(level.bestTimeKey)
+      const locked = isRoadTrip && !completed && level !== nextLevel
+      button.disabled = locked
+      for (const element of region ? [button, region] : [button]) {
+        element.classList.toggle('trip-uncolored', isRoadTrip && !completed)
+        element.classList.toggle('trip-next', isRoadTrip && level === nextLevel)
+        element.classList.toggle('trip-locked', locked)
+      }
+    }
+  }
+
+  function showLevelMenu(mode = menuMode) {
+    menuMode = mode
+    returnToTripAtMs = null
+    phase = 'ready'
+    runStartedAtMs = null
+    clearMovement()
+    completionKeyIndex = 0
+    gameView.hidden = true
+    mainMenu.hidden = true
+    settingsMenu.hidden = true
+    levelMenu.hidden = false
+    mapSources.replaceChildren()
+    updateLevelMenu()
+  }
+
+  function completeTripLevel() {
+    completedTripLevels.add(activeRound.bestTimeKey)
+    try {
+      window.localStorage.setItem(roadTripStorageKey, JSON.stringify([...completedTripLevels]))
+    } catch {
+      // Keep trip progress in memory if storage is unavailable.
+    }
+    returnToTripAtMs = performance.now() + 1600
+  }
 
   function clearMovement() {
     pressedKeys.clear()
@@ -395,6 +514,7 @@ export function mountGame(root, rounds) {
   }
 
   function startRound() {
+    returnToTripAtMs = null
     showRound()
     resetScore()
     targetIndex = 0
@@ -453,6 +573,7 @@ export function mountGame(root, rounds) {
     if (runStartedAtMs !== null) {
       showScore()
       recordBestTime(activeRound, lastDisplayedSeconds + misses * missPenaltySeconds)
+      if (menuMode === 'trip') completeTripLevel()
     }
     runStartedAtMs = null
     phase = 'complete'
@@ -513,6 +634,7 @@ export function mountGame(root, rounds) {
     selectedLevelButton = button
     levelMenu.hidden = true
     gameView.hidden = false
+    backToMapButton.textContent = menuMode === 'trip' ? '← Road Trip map' : '← Levels'
     resetScore()
     gameView.classList.toggle('large-labels', activeRound.labelStyle === 'large')
     roundTitle.textContent = activeRound.title
@@ -538,40 +660,10 @@ export function mountGame(root, rounds) {
     startButton.focus()
   }
 
-  function pointInRing([x, y], ring) {
-    let inside = false
-    for (let index = 1; index < ring.length; index += 1) {
-      const [x1, y1] = ring[index - 1]
-      const [x2, y2] = ring[index]
-      if ((y1 > y) !== (y2 > y) && x < x1 + (y - y1) * (x2 - x1) / (y2 - y1)) inside = !inside
-    }
-    return inside
-  }
-
-  function pointInPolygon(point, [exterior, ...holes]) {
-    return pointInRing(point, exterior) && !holes.some(hole => pointInRing(point, hole))
-  }
-
-  function nearCourse([x, y], course, tolerance) {
-    for (let index = 1; index < course.length; index += 1) {
-      const [startX, startY] = course[index - 1]
-      const [endX, endY] = course[index]
-      const dx = endX - startX
-      const dy = endY - startY
-      const lengthSquared = dx * dx + dy * dy
-      const fraction = lengthSquared ? Math.max(0, Math.min(1, ((x - startX) * dx + (y - startY) * dy) / lengthSquared)) : 0
-      if (Math.hypot(x - startX - fraction * dx, y - startY - fraction * dy) < tolerance) return true
-    }
-    return false
-  }
-
   function overlapsTarget(target) {
     const [targetSpaceX, targetSpaceY] = boardPosition([pieceX, pieceY], target, -1)
     if (phase === 'landmark' && target.polygons) {
-      const point = [targetSpaceX, targetSpaceY]
-      return target.polygons.some(polygon => pointInRing(point, polygon[0])
-        ? !polygon.slice(1).some(hole => pointInRing(point, hole))
-        : target.dropTolerance > 0 && nearCourse(point, polygon[0], target.dropTolerance))
+      return matchesAreaTarget([targetSpaceX, targetSpaceY], target.polygons, target.dropTolerance)
     }
     if (phase === 'landmark' && target.courses) {
       return target.courses.some(course => nearCourse([targetSpaceX, targetSpaceY], course, 22))
@@ -668,6 +760,10 @@ export function mountGame(root, rounds) {
   function animate(now) {
     const frameSeconds = Math.min((now - lastFrameAtMs) / 1000, 0.05)
     lastFrameAtMs = now
+    if (returnToTripAtMs !== null && now >= returnToTripAtMs) {
+      showLevelMenu()
+      ;(levelMenuEntries.get(nextTripLevel())?.button ?? selectedLevelButton).focus()
+    }
 
     if (phase !== 'ready' && phase !== 'complete') {
       showScore(now)
@@ -681,7 +777,8 @@ export function mountGame(root, rounds) {
       pieceX = Math.min(maxX, Math.max(minX, pieceX + direction * steeringSpeed * frameSeconds))
       const fastFall = pressedKeys.has('ArrowDown')
       fastFallHeldSeconds = fastFall ? fastFallHeldSeconds + frameSeconds : 0
-      const fallSpeed = fastFall ? Math.min(440, 130 + 580 * fastFallHeldSeconds) : 86
+      const baseFallSpeed = fallSpeeds[playerSettings.dropSpeed - 1]
+      const fallSpeed = baseFallSpeed + (fastFall ? Math.min(354, 44 + 580 * fastFallHeldSeconds) : 0)
       pieceY += fallSpeed * frameSeconds
       if (pieceY >= boardHeight) {
         feedback.textContent = 'The same piece is falling again.'
@@ -770,6 +867,10 @@ export function mountGame(root, rounds) {
       for (const [attribute, value] of Object.entries(frame)) outline.setAttribute(attribute, value)
       map.append(outline)
     }
+    const regionLayer = document.createElementNS(svgNamespace, 'g')
+    const regionLabelLayer = document.createElementNS(svgNamespace, 'g')
+    regionLabelLayer.classList.add('atlas-region-labels')
+    map.append(regionLayer, regionLabelLayer)
     const sidebar = document.createElement('div')
     sidebar.className = 'atlas-sidebar'
     const heading = document.createElement('h2')
@@ -779,7 +880,7 @@ export function mountGame(root, rounds) {
     sidebar.append(heading, regionList)
     section.append(map, sidebar)
     levelCardList.before(section)
-    return { map, regionList, regionCount: 0 }
+    return { regionLayer, regionLabelLayer, regionList, regionCount: 0 }
   }
 
   function addAtlasRegion(level, button) {
@@ -807,7 +908,7 @@ export function mountGame(root, rounds) {
     label.setAttribute('x', labelPosition[0] / anchorPlaces.length)
     label.setAttribute('y', labelPosition[1] / anchorPlaces.length)
     label.textContent = level.atlasLabel ?? level.title
-    region.append(label)
+    menu.regionLabelLayer.append(label)
 
     button.className = 'atlas-region-button'
     button.style.setProperty('--region-color', color)
@@ -815,15 +916,16 @@ export function mountGame(root, rounds) {
       region.classList.toggle('is-highlighted', active)
       button.classList.toggle('is-highlighted', active)
     }
-    region.addEventListener('click', () => button.click())
+    region.addEventListener('click', () => { if (!button.disabled) button.click() })
     for (const control of [region, button]) {
       control.addEventListener('pointerenter', () => highlight(true))
       control.addEventListener('pointerleave', () => highlight(false))
     }
     button.addEventListener('focus', () => highlight(true))
     button.addEventListener('blur', () => highlight(false))
-    menu.map.append(region)
+    menu.regionLayer.append(region)
     menu.regionList.append(button)
+    return region
   }
 
   window.addEventListener('keydown', event => {
@@ -887,25 +989,52 @@ export function mountGame(root, rounds) {
       caption.append(title, details)
       if (level.atlas) {
         button.append(caption)
-        addAtlasRegion(level, button)
+        levelMenuEntries.set(level, { button, region: addAtlasRegion(level, button) })
       } else {
         button.append(createAtlasPreview(level), caption)
         levelCardList.append(button)
+        levelMenuEntries.set(level, { button })
       }
     }
-    button.addEventListener('click', () => selectRound(level, button))
+    button.addEventListener('click', () => { if (!button.disabled) selectRound(level, button) })
   }
 
-  root.querySelector('#back').addEventListener('click', () => {
-    phase = 'ready'
-    runStartedAtMs = null
-    clearMovement()
-    completionKeyIndex = 0
-    gameView.hidden = true
-    mapSources.replaceChildren()
-    levelMenu.hidden = false
+  backToMapButton.addEventListener('click', () => {
+    showLevelMenu()
     selectedLevelButton.focus()
   })
+  const roadTripButton = root.querySelector('#open-road-trip')
+  roadTripButton.disabled = tripLevels.length === 0
+  roadTripButton.addEventListener('click', () => {
+    showLevelMenu('trip')
+    const firstLevel = nextTripLevel() ?? tripLevels[0]
+    levelMenuEntries.get(firstLevel)?.button.focus()
+  })
+  const levelSelectButton = root.querySelector('#open-level-select')
+  levelSelectButton.addEventListener('click', () => {
+    showLevelMenu('select')
+    root.querySelector('#back-to-main-menu').focus()
+  })
+  root.querySelector('#back-to-main-menu').addEventListener('click', () => {
+    levelMenu.hidden = true
+    mainMenu.hidden = false
+    ;(menuMode === 'trip' ? roadTripButton : levelSelectButton).focus()
+  })
+  settingsButton.addEventListener('click', () => {
+    showPlayerSettings()
+    mainMenu.hidden = true
+    settingsMenu.hidden = false
+    dropSpeedInput.focus()
+  })
+  root.querySelector('#settings-back').addEventListener('click', () => {
+    settingsMenu.hidden = true
+    mainMenu.hidden = false
+    settingsButton.focus()
+  })
+  dropSpeedInput.addEventListener('input', savePlayerSettings)
+  expertModeInput.addEventListener('change', savePlayerSettings)
+  retroModeInput.addEventListener('change', savePlayerSettings)
+  updateLevelMenu()
   new ResizeObserver(updateBoardViewport).observe(board)
   requestAnimationFrame(animate)
 }

@@ -3,8 +3,55 @@ export const gameMarkup = `
   <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Map Drop</div>
   <div class="map-sources" id="map-sources"></div>
 </header>
-<section id="level-menu" aria-labelledby="menu-title">
+<section id="main-menu" class="main-menu" aria-labelledby="main-menu-title">
+  <h1 id="main-menu-title"><span>Map</span> <em>Drop</em><span class="cover-pin" aria-hidden="true"></span></h1>
+  <div class="main-menu-options">
+    <button id="open-road-trip" class="main-menu-option" type="button">
+      <span class="cover-action-copy">
+        <strong id="road-trip-button-title">Road Trip</strong>
+        <span>Play every region and color in the atlas.</span>
+      </span>
+    </button>
+    <button id="open-level-select" class="main-menu-option" type="button">
+      <span class="cover-action-copy">
+        <strong>Free Play</strong>
+        <span>Pick a region and beat your best time.</span>
+      </span>
+    </button>
+    <button id="open-settings" class="main-menu-option" type="button">
+      <span class="cover-action-copy">
+        <strong>Settings</strong>
+        <span>Adjust drop speed and mode preferences.</span>
+      </span>
+    </button>
+  </div>
+</section>
+<section id="settings-menu" class="settings-menu" aria-labelledby="settings-title" hidden>
+  <button id="settings-back" class="menu-back" type="button">&larr; Main menu</button>
+  <h1 id="settings-title">Settings</h1>
+  <div class="settings-panel">
+    <div class="setting-row">
+      <label for="drop-speed">Drop speed</label>
+      <p id="drop-speed-help">Changes how fast pieces fall. Default is 3.</p>
+      <div class="speed-control">
+        <input id="drop-speed" type="range" min="1" max="5" step="1" value="3" aria-describedby="drop-speed-help">
+        <output id="drop-speed-value" for="drop-speed">3</output>
+      </div>
+    </div>
+    <label class="setting-row setting-toggle">
+      <span><strong>Expert Mode</strong><small>Coming soon. Type each state and capital after placing its shape.</small></span>
+      <input id="expert-mode" type="checkbox">
+    </label>
+    <label class="setting-row setting-toggle">
+      <span><strong>Retro Mode</strong><small>Coming soon.</small></span>
+      <input id="retro-mode" type="checkbox">
+    </label>
+  </div>
+</section>
+<section id="level-menu" aria-labelledby="menu-title" hidden>
+  <button id="back-to-main-menu" class="menu-back" type="button">&larr; Main menu</button>
   <h1 id="menu-title">Select a level</h1>
+  <p id="road-trip-progress" class="road-trip-progress" hidden></p>
   <div id="level-list"></div>
   <div id="practice-levels" class="practice-levels" hidden></div>
 </section>
@@ -63,4 +110,5 @@ export const gameMarkup = `
     </div>
   </section>
 </div>
+<footer class="map-drop-footer">Developed by ZPB 2026</footer>
 `

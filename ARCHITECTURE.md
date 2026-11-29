@@ -70,3 +70,7 @@ Import `mountMapDrop` from `engine/index.js` and include `engine/style.css`. The
 - **Keep boundaries, landmarks, and tuning separate.** Store shared geometry once. Use stable IDs when selecting assets and keep attribution with the pack manifest.
 - **Make named boundaries enough.** Derive map fit and label positions automatically. Optional phases run only when they have targets. Point, line, and area matching use the same rules across regions.
 - **Prove the boundary with a drop-in level.** A new region folder should appear in the menu and play through without changes to JavaScript. Existing U.S. rounds and the Debug Board use that same path.
+
+## Run the tests
+
+Run `npm test` for geometry rules, level-pack validation, Vite folder discovery, and gameplay integration. Gameplay tests drive the real engine with a simulated clock and DOM so input, scoring, and transitions stay repeatable. Run `npm run build` to check the production bundle. Visual layout and browser rendering still need a browser check.
