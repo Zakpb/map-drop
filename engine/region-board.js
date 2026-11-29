@@ -1,4 +1,4 @@
-const placeColors = ['#8ee0bc', '#f3b66c', '#aebaff', '#79c6e8', '#f3a5ad', '#dfcd83', '#c5a9e9']
+const placeColors = ['#b6c7a0', '#e5bb82', '#c6bdd5', '#b1cad4', '#e2afa1', '#ded29a', '#cab3c6']
 
 function bounds(points) {
   let left = Infinity

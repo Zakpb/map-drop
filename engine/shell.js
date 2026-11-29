@@ -36,7 +36,7 @@ export const gameMarkup = `
     <svg id="board" viewBox="0 0 920 720" role="img" aria-label="Map with circled stars marking capitals and falling game pieces">
       <defs>
         <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M40 0H0V40" fill="none" stroke="#29434a" stroke-width="1"/>
+          <path d="M40 0H0V40" fill="none" stroke="var(--grid-line)" stroke-width="1"/>
         </pattern>
       </defs>
       <rect id="board-grid" width="920" height="720" fill="url(#grid)"/>

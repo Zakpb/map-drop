@@ -436,7 +436,7 @@ export function mountGame(root, rounds) {
     const red = 'var(--penalty)'
     timerFlash = adjustedTimeDisplay.animate(reducedMotion
       ? [{ color: red }, { color: red }]
-      : [{ color: red }, { color: '#edf6f3' }, { color: red }, { color: '#edf6f3' }],
+      : [{ color: red }, { color: 'var(--ink)' }, { color: red }, { color: 'var(--ink)' }],
     { duration: 650 })
 
     const pieceCenterX = pieceX + (phase === 'shape' ? target.width / 2 : 0)
@@ -786,7 +786,7 @@ export function mountGame(root, rounds) {
     const atlas = level.atlas
     if (!atlasMenus.has(atlas)) atlasMenus.set(atlas, createAtlasMenu(atlas))
     const menu = atlasMenus.get(atlas)
-    const colors = ['#94c9ad', '#e4ad72', '#80b8d4', '#e3bc9a', '#c5aad6', '#d9ca88']
+    const colors = ['#a6b990', '#deaf74', '#a2bfca', '#dca58f', '#c6afc4', '#d5c781']
     const color = colors[menu.regionCount % colors.length]
     menu.regionCount += 1
 
