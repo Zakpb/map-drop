@@ -138,6 +138,7 @@
       "pieceName": "state",
       "piecePlural": "states",
       "title": "Midwest & Great Lakes",
+      "id": "midwest-great-lakes",
       "atlasLabel": "Midwest",
       "ids": [
         "MN",
@@ -146,7 +147,8 @@
         "MI",
         "IL",
         "IN",
-        "OH"
+        "OH",
+        "MO"
       ],
       "landmarks": [
         "lake-superior",
@@ -156,25 +158,34 @@
         "lake-ontario",
         "lake-winnebago",
         "mississippi-river-upper",
-        "ohio-river"
+        "ohio-river",
+        "lake-of-the-ozarks"
       ]
     },
     {
       "pieceName": "state",
       "piecePlural": "states",
-      "title": "Central South",
-      "atlasLabel": "Central South",
+      "title": "Southeast & Appalachia",
+      "id": "southeast-appalachia",
+      "atlasLabel": "Southeast",
       "ids": [
-        "MO",
+        "VA",
+        "NC",
+        "SC",
+        "GA",
+        "FL",
+        "KY",
         "AR",
         "LA",
-        "KY",
         "TN",
         "MS",
         "AL"
       ],
       "landmarks": [
-        "lake-of-the-ozarks",
+        "mount-mitchell",
+        "lake-okeechobee",
+        "savannah-river",
+        "potomac-river",
         "mount-magazine",
         "mississippi-river-lower"
       ]
@@ -182,27 +193,8 @@
     {
       "pieceName": "state",
       "piecePlural": "states",
-      "title": "Southeast & Appalachia",
-      "atlasLabel": "Southeast",
-      "ids": [
-        "WV",
-        "VA",
-        "NC",
-        "SC",
-        "GA",
-        "FL"
-      ],
-      "landmarks": [
-        "mount-mitchell",
-        "lake-okeechobee",
-        "savannah-river",
-        "potomac-river"
-      ]
-    },
-    {
-      "pieceName": "state",
-      "piecePlural": "states",
       "title": "Northeast",
+      "id": "northeast",
       "atlasLabel": "Northeast",
       "ids": [
         "NY",
@@ -215,7 +207,8 @@
         "VT",
         "MA",
         "RI",
-        "CT"
+        "CT",
+        "WV"
       ],
       "landmarks": [
         "mount-washington",

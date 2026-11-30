@@ -34,7 +34,7 @@
   align-items: start;
   padding-top: 12px;
 }
-.intro { padding-top: 18px; }
+.intro { container-type: inline-size; padding-top: 18px; }
 .map-drop:has(:is(#main-menu, #level-menu, #settings-menu):not([hidden])) {
   max-width: none;
   background:
@@ -205,7 +205,11 @@
 .practice-level span { font-size: .825rem; font-weight: 500; }
 #back { color: var(--muted); background: transparent; border-color: var(--line); }
 #back:hover { color: var(--ink); background: var(--paper-edge); }
-#round-title { font-size: clamp(2rem, 3.5vw, 3.5rem); overflow-wrap: anywhere; }
+#round-title {
+  font-size: clamp(1.5rem, 14cqi, 2.75rem);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
 .map-drop h1 {
   margin: 14px 0 16px;
   font-family: Georgia, "Times New Roman", serif;

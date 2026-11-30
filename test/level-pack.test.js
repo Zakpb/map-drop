@@ -19,6 +19,20 @@ test('U.S. pack covers all 50 states once and retains its inset targets', () => 
   assert.ok(places.some(place => place.id === 'UT' && place.capitals[0]?.name === 'Salt Lake City'))
 })
 
+test('the revised eastern regions include their reassigned states and landmarks', () => {
+  const [,, midwest, southeast, northeast] = unitedStates
+  assert.equal(unitedStates.length, 5)
+  assert.ok(midwest.places.some(place => place.id === 'MO'))
+  assert.ok(midwest.landmarks.some(landmark => landmark.name === 'Lake of the Ozarks'))
+  for (const id of ['KY', 'AR', 'LA', 'TN', 'MS', 'AL']) {
+    assert.ok(southeast.places.some(place => place.id === id), id)
+  }
+  assert.ok(northeast.places.some(place => place.id === 'WV'))
+  assert.ok(southeast.landmarks.some(landmark => landmark.name === 'Mount Magazine'))
+  const mississippi = southeast.landmarks.find(landmark => landmark.name === 'Mississippi River')
+  assert.ok(mississippi.courses.flat().every(([x, y]) => x >= 46 && x <= 874 && y >= 127 && y <= 703))
+})
+
 test('Great Salt Lake accepts a drop just outside its projected shoreline', () => {
   const west = unitedStates.find(board => board.title === 'West & Southwest')
   const lake = west.landmarks.find(landmark => landmark.name === 'Great Salt Lake')

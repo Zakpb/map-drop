@@ -447,10 +447,10 @@ test('atlas labels paint above all region paths and atlas clicks open a playable
   const [atlas] = game.element('#level-list').siblings
   const [atlasMap, sidebar] = atlas.children
   const [regionPaths, regionLabels] = atlasMap.children.slice(-2)
-  assert.equal(regionPaths.children.length, 6)
-  assert.equal(regionLabels.children.length, 6)
+  assert.equal(regionPaths.children.length, 5)
+  assert.equal(regionLabels.children.length, 5)
   assert.ok(regionLabels.classList.has('atlas-region-labels'))
-  assert.ok(regionLabels.children.some(label => label.textContent === 'Central South'))
+  assert.ok(regionLabels.children.some(label => label.textContent === 'Southeast'))
   assert.ok(regionPaths.children.every(region => region.children.every(path => path.tagName === 'path')))
 
   const [northwestButton] = sidebar.children[1].children

@@ -5,7 +5,7 @@ A level author can add a region by dropping in a folder of data. The game engine
 ```text
 engine/                   Reusable engine, level menu, board projection, game markup, and styles
 levels/
-  united-states/          Six rounds sharing state boundaries and landmark assets
+  united-states/          Five rounds sharing state boundaries and landmark assets
   debug/                  The three-state Debug Board, shown last
   discover.js             Vite-specific discovery of all level folders
 main.js                   Connects the level folders to the engine
