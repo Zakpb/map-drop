@@ -6,7 +6,7 @@ A level author can add a region by dropping in a folder of data. The game engine
 engine/                   Reusable engine, level menu, board projection, game markup, and styles
 levels/
   united-states/          Five rounds sharing state boundaries and landmark assets
-  debug/                  The three-state Debug Board, shown last
+  debug/                  The three-state Debug Board, shown last in local development
   discover.js             Vite-specific discovery of all level folders
 main.js                   Connects the level folders to the engine
 ```
@@ -60,6 +60,8 @@ The example assumes the boundary IDs `FR` and `DE` and a landmark keyed `rhine` 
 
 See [the U.S. pack](levels/united-states/level.json) for shared assets and inset overrides, and [the Debug Board pack](levels/debug/level.json) for an authored layout.
 
+The Debug Board is available through `npm run dev`. `npm run build` excludes the board and its level data. Publish the generated `dist/` directory for static hosting.
+
 ## Use the engine in another app
 
 Import `mountMapDrop` from `engine/index.js` and include `engine/style.css`. The engine needs the `polygon-clipping` dependency to resolve in the host app. Give it an empty element and an array of parsed packs shaped like `{ manifest, boundaries, landmarks }`. The first two fields are the contents of `level.json` and `boundaries.geojson`. Pass `landmarks` only if the pack uses it. The engine builds the menu and game in that element. Call the returned cleanup function when removing the game. Mounting again on the same element automatically stops the previous instance. The host chooses how it loads the files and orders the packs. This app uses Vite folder discovery.
@@ -70,6 +72,12 @@ Import `mountMapDrop` from `engine/index.js` and include `engine/style.css`. The
 - **Keep boundaries, landmarks, and tuning separate.** Store shared geometry once. Use stable IDs when selecting assets and keep attribution with the pack manifest.
 - **Make named boundaries enough.** Derive map fit and label positions automatically. Optional phases run only when they have targets. Point, line, and area matching use the same rules across regions.
 - **Prove the boundary with a drop-in level.** A new region folder should appear in the menu and play through without changes to JavaScript. Existing U.S. rounds and the Debug Board use that same path.
+
+## Asset rights and open-source licenses
+
+- Use original material created for Map Drop, verified public-domain material, or material under an open license that permits commercial use and redistribution. Never add or ship third-party copyrighted material without a verified license that covers how Map Drop uses it. If the source or rights are unclear, leave the material out until they can be verified.
+- Record every third-party asset and open-source dependency in [Third-Party Notices](public/third-party-notices.txt) when adding or updating it. Include its source, version or revision when available, license, and required attribution. Keep the full license text and required notices with every copy of the distributed app. The package lockfile inventories transitive development dependencies. Add their notices to the distribution if any of that code ships with the app.
+- Apply the same rules to imported level packs, fonts, images, audio, map data, and code. Level packs should also list their geographic sources in the manifest. Keep a source record for original generated artwork, including the tool used, so it can be distinguished from third-party artwork.
 
 ## Run the tests
 

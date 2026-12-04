@@ -1,5 +1,5 @@
 import polygonClipping from 'polygon-clipping'
-import { matchesAreaTarget, nearCourse, pointInPolygon } from './drop-targets.js'
+import { areaOfPolygons, distanceToCourse, pointInPolygon } from './drop-targets.js'
 import { createLevelMenu } from './level-menu.js'
 
 export function mountGame(root, rounds) {
@@ -9,6 +9,8 @@ export function mountGame(root, rounds) {
   let animationFrame
   const baseBoardWidth = 920
   const boardHeight = 720
+  const shapeSpawnY = 24
+  const markerSpawnY = 62
   const pieceScale = 0.23
   const capitalRadius = 12
   const capitalDropTolerance = 6
@@ -45,34 +47,32 @@ export function mountGame(root, rounds) {
   const roadTripButtonTitle = root.querySelector('#road-trip-button-title')
   const gameView = root.querySelector('#level')
   const backToMapButton = root.querySelector('#back')
-  const sessionBestTimes = new Map()
+  const sessionBestScores = new Map()
   const tripLevels = rounds.filter(level => level.menuStyle !== 'compact')
   const roadTripStorageKey = 'map-drop:road-trip'
   let menuMode = 'select'
   let returnToTripAtMs = null
   const instructions = root.querySelector('.instructions')
-  const mapSources = root.querySelector('#map-sources')
   let selectedLevelButton
   const capitalLayer = root.querySelector('#capitals')
   const landmarkLayer = root.querySelector('#landmarks')
   const labelLayer = root.querySelector('#labels')
   const labelLeaders = root.querySelector('#label-leaders')
   const fallingShape = root.querySelector('#piece')
-  const feedback = root.querySelector('#feedback')
   const startButton = root.querySelector('#start')
   const progressCount = root.querySelector('#count')
   const roundStatus = root.querySelector('#activity')
   const scorePanel = root.querySelector('#round-score')
-  const elapsedTimeDisplay = root.querySelector('#elapsed-time')
   const missCountDisplay = root.querySelector('#miss-count')
-  const adjustedTimeDisplay = root.querySelector('#adjusted-time')
-  const missPopup = root.querySelector('#miss-popup')
-  const missPenaltySeconds = 10
-  let timerFlash
+  const scoreDisplay = root.querySelector('#score')
+  const popupPosition = root.querySelector('#score-popup-position')
+  const scorePopup = root.querySelector('#score-popup')
+  const popupValue = scorePopup.querySelector('text')
+  const pointsPerDrop = 50
+  const missPenalty = 10
   let popupAnimation
-  let runStartedAtMs = null
+  let score = 0
   let misses = 0
-  let lastDisplayedSeconds = -1
   const roundTitle = root.querySelector('#round-title')
   const fallingMarker = root.querySelector('#name-piece')
   const fallingMarkerLabel = fallingMarker.querySelector('text')
@@ -164,7 +164,6 @@ export function mountGame(root, rounds) {
     menuMode = mode
     returnToTripAtMs = null
     phase = 'ready'
-    runStartedAtMs = null
     clearMovement()
     completionKeyIndex = 0
     closeExpertAnswer()
@@ -172,7 +171,6 @@ export function mountGame(root, rounds) {
     mainMenu.hidden = true
     settingsMenu.hidden = true
     levelMenu.hidden = false
-    mapSources.replaceChildren()
     updateLevelMenu()
   }
 
@@ -419,7 +417,7 @@ export function mountGame(root, rounds) {
     const target = phaseTargets[targetIndex]
     if (phase !== 'shape') {
       pieceX = target.spawn + (target.inInset ? insetOffsetX : 0)
-      pieceY = 62
+      pieceY = markerSpawnY
       fallingMarkerLabel.textContent = target.name
       fallingMarker.classList.toggle('capital-piece', phase === 'capital')
       fallingMarker.classList.toggle('landmark-piece', phase === 'landmark')
@@ -431,7 +429,7 @@ export function mountGame(root, rounds) {
       fallingLabelHalfWidth = fallingMarkerLabel.getComputedTextLength() / 2 + 8
     } else {
       pieceX = target.spawn + (target.inInset ? insetOffsetX : 0) - target.width / 2
-      pieceY = 24
+      pieceY = shapeSpawnY
       fallingShape.setAttribute('d', pathData(target.piece))
       fallingShape.setAttribute('fill', target.color)
     }
@@ -495,10 +493,10 @@ export function mountGame(root, rounds) {
   }
 
   function showRound() {
-    timerFlash?.cancel()
     popupAnimation?.cancel()
     closeExpertAnswer()
     placeLayer.replaceChildren(...activeRound.places.map(place => place.outline))
+    for (const capital of activeRound.capitalTargets) capital.marker.classList.remove('placed')
     capitalLayer.replaceChildren(...activeRound.capitalTargets.map(capital => capital.marker))
     const roundLandmarks = activeRound.landmarks ?? []
     for (const landmark of roundLandmarks) landmark.marker.classList.remove('placed')
@@ -522,9 +520,7 @@ export function mountGame(root, rounds) {
     phase = 'shape'
     startButton.textContent = 'Restart round'
     roundStatus.textContent = 'Match the shapes'
-    feedback.textContent = 'Find the matching outline.'
     updateProgress()
-    runStartedAtMs = performance.now()
     spawnPiece()
   }
 
@@ -568,6 +564,9 @@ export function mountGame(root, rounds) {
       expertAnswerFeedback.textContent = 'Try again.'
       return
     }
+    const [x, y] = boardPosition(matchedTarget.position ?? matchedTarget.label, matchedTarget)
+    changeScore(pointsPerDrop, x, y)
+    if (!isPlaceName) matchedTarget.marker.classList.add('placed')
     labelLayer.append(matchedTarget.text)
     layoutLabels()
     remainingExpertCapitals = isPlaceName
@@ -582,11 +581,10 @@ export function mountGame(root, rounds) {
     targetIndex += 1
     updateProgress()
     if (targetIndex === phaseTargets.length) {
-      if (!startLandmarkPhase()) completeRound(`${place.name} placed. Round complete!`)
+      if (!startLandmarkPhase()) completeRound()
       return
     }
     roundStatus.textContent = 'Match the shapes'
-    feedback.textContent = 'Correct. Here comes the next shape.'
     spawnPiece()
   }
 
@@ -596,72 +594,50 @@ export function mountGame(root, rounds) {
     targetIndex = 0
     phaseTargets = shuffle(activeRound.landmarks)
     roundStatus.textContent = 'Place the landmarks'
-    feedback.textContent = 'Match each landmark to its outline, course, or symbol.'
     updateProgress()
     spawnPiece()
     return true
   }
 
-  function formatTime(seconds) {
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-  }
-
-  function showScore(now = performance.now()) {
-    const seconds = runStartedAtMs === null ? 0 : Math.floor(Math.max(0, now - runStartedAtMs) / 1000)
-    if (seconds === lastDisplayedSeconds) return
-    lastDisplayedSeconds = seconds
-    elapsedTimeDisplay.textContent = formatTime(seconds)
-    missCountDisplay.textContent = String(misses)
-    adjustedTimeDisplay.textContent = formatTime(seconds + misses * missPenaltySeconds)
-  }
-
   function resetScore() {
-    runStartedAtMs = null
+    score = 0
     misses = 0
-    lastDisplayedSeconds = -1
     scorePanel.hidden = false
-    showScore()
+    scoreDisplay.textContent = '0'
+    missCountDisplay.textContent = '0'
   }
 
-  function showMissPenalty(target) {
-    timerFlash?.cancel()
+  function changeScore(points, x, y) {
+    score += points
+    scoreDisplay.textContent = String(score)
+    missCountDisplay.textContent = String(misses)
     popupAnimation?.cancel()
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const red = 'var(--penalty)'
-    timerFlash = adjustedTimeDisplay.animate(reducedMotion
-      ? [{ color: red }, { color: red }]
-      : [{ color: red }, { color: 'var(--ink)' }, { color: red }, { color: 'var(--ink)' }],
-    { duration: 650 })
-
-    const pieceCenterX = pieceX + (phase === 'shape' ? target.width / 2 : 0)
-    missPopup.setAttribute('x', Math.max(boardLeft + 55, Math.min(boardRight - 55, pieceCenterX)))
-    missPopup.setAttribute('y', Math.max(26, Math.min(boardHeight - 10, pieceY - 12)))
-    missPopup.textContent = `+${missPenaltySeconds} sec`
-    popupAnimation = missPopup.animate(reducedMotion
+    popupPosition.setAttribute('transform', `translate(${Math.max(boardLeft + 30, Math.min(boardRight - 30, x))} ${Math.max(37, Math.min(boardHeight - 15, y - 14))})`)
+    scorePopup.classList.toggle('score-loss', points < 0)
+    popupValue.textContent = points < 0 ? `?${-points}` : `+${points}`
+    popupAnimation = scorePopup.animate(reducedMotion
       ? [{ opacity: 1 }, { opacity: 1 }]
       : [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0, transform: 'translateY(-20px)' }],
     { duration: 900, easing: 'ease-out' })
   }
 
-  function completeRound(message) {
-    if (runStartedAtMs !== null) {
-      showScore()
-      recordBestTime(activeRound, lastDisplayedSeconds + misses * missPenaltySeconds)
+  function completeRound() {
+    if (!scorePanel.hidden) {
+      recordBestScore(activeRound, score)
       if (menuMode === 'trip') completeTripLevel()
     }
-    runStartedAtMs = null
     phase = 'complete'
     clearMovement()
     roundStatus.textContent = 'Level complete'
     startButton.textContent = 'Play again'
-    feedback.textContent = message
   }
 
   function revealCompletedBoard() {
     showRound()
-    runStartedAtMs = null
     scorePanel.hidden = true
     for (const place of activeRound.places) place.outline.style.fill = place.color
+    for (const capital of activeRound.capitalTargets) capital.marker.classList.add('placed')
     for (const landmark of activeRound.landmarks) landmark.marker.classList.add('placed')
     labelLayer.append(
       ...activeRound.places.map(place => place.text),
@@ -681,7 +657,8 @@ export function mountGame(root, rounds) {
     }
     targetIndex = phaseTargets.length
     updateProgress()
-    completeRound('Board preview · No score')
+    completeRound()
+    roundStatus.textContent = 'Board preview'
   }
 
   function handleCompletionKeys(event) {
@@ -712,12 +689,6 @@ export function mountGame(root, rounds) {
     resetScore()
     gameView.classList.toggle('large-labels', activeRound.labelStyle === 'large')
     roundTitle.textContent = activeRound.title
-    mapSources.replaceChildren(...activeRound.sources.filter(source => /^https?:\/\//i.test(source.url)).map(source => {
-      const link = document.createElement('a')
-      link.href = source.url
-      link.textContent = source.label
-      return link
-    }))
     const pieceName = activeRound.pieceName ?? 'place'
     const capitalsText = activeRound.capitalTargets.length ? ' and capitals' : ''
     instructions.textContent = (playerSettings.expertMode
@@ -731,28 +702,39 @@ export function mountGame(root, rounds) {
     phase = 'ready'
     startButton.textContent = 'Start round'
     roundStatus.textContent = 'Ready'
-    feedback.textContent = 'Press Start round or Space to begin.'
     showRound()
     startButton.focus()
   }
 
-  function overlapsTarget(target) {
-    const [targetSpaceX, targetSpaceY] = boardPosition([pieceX, pieceY], target, -1)
+  function dropPrecision(target) {
+    const point = boardPosition([pieceX, pieceY], target, -1)
+    const [x, y] = point
     if (phase === 'landmark' && target.polygons) {
-      return matchesAreaTarget([targetSpaceX, targetSpaceY], target.polygons, target.dropTolerance)
+      let precision = -1
+      for (const polygon of target.polygons) {
+        if (pointInPolygon(point, polygon)) return 1
+        const [exterior] = polygon
+        if (target.dropTolerance > 0 && !pointInPolygon(point, [exterior])) {
+          precision = Math.max(precision, 1 - distanceToCourse(point, exterior) / target.dropTolerance)
+        }
+      }
+      return precision
     }
     if (phase === 'landmark' && target.courses) {
-      return target.courses.some(course => nearCourse([targetSpaceX, targetSpaceY], course, 22))
+      const distance = Math.min(...target.courses.map(course => distanceToCourse(point, course)))
+      return 1 - distance / 22
     }
     if (phase === 'capital' || phase === 'landmark') {
       const [targetX, targetY] = target.position
-      return Math.hypot(targetSpaceX - targetX, targetSpaceY - targetY) < 2 * capitalRadius + capitalDropTolerance
+      const distance = Math.hypot(x - targetX, y - targetY)
+      return 1 - distance / (2 * capitalRadius + capitalDropTolerance)
     }
     const piece = phase === 'name' ? star : target.piece
     const translated = piece.map(polygon => polygon.map(ring =>
-      ring.map(([px, py]) => [px + targetSpaceX, py + targetSpaceY]),
+      ring.map(([px, py]) => [px + x, py + y]),
     ))
-    return polygonClipping.intersection(target.polygons, translated).length > 0
+    const overlap = areaOfPolygons(polygonClipping.intersection(target.polygons, translated))
+    return overlap > 0 ? Math.min(1, overlap / areaOfPolygons(piece)) : -1
   }
 
   function placePiece() {
@@ -763,21 +745,21 @@ export function mountGame(root, rounds) {
     }
 
     const target = phaseTargets[targetIndex]
-    if (!overlapsTarget(target)) {
+    const precision = dropPrecision(target)
+    const popupX = pieceX + (phase === 'shape' ? target.width / 2 : 0)
+    if (precision < 0) {
       misses += 1
-      lastDisplayedSeconds = -1
-      showScore()
-      showMissPenalty(target)
-      feedback.textContent = `Miss · +${missPenaltySeconds} seconds. Keep steering and try again.`
+      changeScore(-missPenalty, popupX, pieceY)
       return
     }
+
+    changeScore(Math.round(precision * pointsPerDrop), popupX, pieceY)
 
     if (phase === 'shape') {
       target.outline.style.fill = target.color
       if (playerSettings.expertMode) {
         fallingShape.removeAttribute('d')
         clearMovement()
-        feedback.textContent = 'Shape matched.'
         openExpertAnswer('place')
         return
       }
@@ -788,9 +770,6 @@ export function mountGame(root, rounds) {
         phaseTargets = shuffle(activeRound.places)
         fallingShape.removeAttribute('d')
         roundStatus.textContent = 'Place the names'
-        feedback.textContent = `All shapes matched. Steer each star into the ${activeRound.pieceName ?? 'place'} it names.`
-      } else {
-        feedback.textContent = 'Shape matched. Here comes the next shape.'
       }
       updateProgress()
       spawnPiece()
@@ -798,7 +777,7 @@ export function mountGame(root, rounds) {
     }
 
     fallingMarker.style.display = 'none'
-    if (phase === 'landmark') target.marker.classList.add('placed')
+    if (phase === 'capital' || phase === 'landmark') target.marker.classList.add('placed')
     labelLayer.append(target.text)
     layoutLabels()
     targetIndex += 1
@@ -810,19 +789,15 @@ export function mountGame(root, rounds) {
         targetIndex = 0
         phaseTargets = shuffle(activeRound.capitalTargets)
         roundStatus.textContent = 'Place the capitals'
-        feedback.textContent = 'All names placed. Match each capital to its circled star.'
         updateProgress()
         spawnPiece()
         return
       }
       if (phase !== 'landmark' && startLandmarkPhase()) return
-      completeRound(`${target.name} placed. Round complete!`)
+      completeRound()
       return
     }
 
-    feedback.textContent = phase === 'landmark' ? `${target.name} placed. Here comes the next landmark.` : phase === 'capital'
-      ? `Correct. ${target.name} placed. Here comes the next capital.`
-      : `Correct. That’s ${target.name}. Here comes the next name.`
     spawnPiece()
   }
 
@@ -834,7 +809,6 @@ export function mountGame(root, rounds) {
       if (!levelMenuView.focusLevel(nextTripLevel())) selectedLevelButton.focus()
     }
 
-    if (phase !== 'ready' && phase !== 'complete') showScore(now)
     if (phase !== 'ready' && phase !== 'complete' && !expertAnswerKind) {
       const direction = Number(pressedKeys.has('ArrowRight')) - Number(pressedKeys.has('ArrowLeft'))
       if (direction !== steeringDirection) steeringHeldSeconds = 0
@@ -850,8 +824,7 @@ export function mountGame(root, rounds) {
       const fallSpeed = baseFallSpeed + (fastFall ? Math.min(354, 44 + 580 * fastFallHeldSeconds) : 0)
       pieceY += fallSpeed * frameSeconds
       if (pieceY >= boardHeight) {
-        feedback.textContent = 'The same piece is falling again.'
-        spawnPiece()
+        pieceY = phase === 'shape' ? shapeSpawnY : markerSpawnY
       }
       drawPiece()
     }
@@ -859,29 +832,29 @@ export function mountGame(root, rounds) {
     animationFrame = requestAnimationFrame(animate)
   }
 
-  function bestTimeFor(level) {
-    if (sessionBestTimes.has(level.bestTimeKey)) return sessionBestTimes.get(level.bestTimeKey)
+  function bestScoreFor(level) {
+    if (sessionBestScores.has(level)) return sessionBestScores.get(level)
     try {
-      const value = window.localStorage.getItem(`map-drop:best:${level.bestTimeKey}`)
-      const seconds = Number(value)
-      if (value !== null && Number.isSafeInteger(seconds) && seconds >= 0) return seconds
+      const value = window.localStorage.getItem(`map-drop:best-score:${level.bestTimeKey}`)
+      const points = Number(value)
+      if (value !== null && Number.isSafeInteger(points)) return points
     } catch {
-      // Private or embedded sessions can still keep best times in memory.
+      // Private or embedded sessions can still keep scores in memory.
     }
     return null
   }
 
-  function recordBestTime(level, seconds) {
+  function recordBestScore(level, points) {
     if (level.menuStyle === 'compact') return
-    const previousBest = bestTimeFor(level)
-    if (previousBest !== null && seconds >= previousBest) return
-    sessionBestTimes.set(level.bestTimeKey, seconds)
+    const previousBest = bestScoreFor(level)
+    if (previousBest !== null && points <= previousBest) return
+    sessionBestScores.set(level, points)
     try {
-      window.localStorage.setItem(`map-drop:best:${level.bestTimeKey}`, String(seconds))
+      window.localStorage.setItem(`map-drop:best-score:${level.bestTimeKey}`, String(points))
     } catch {
       // The current session still shows the new best.
     }
-    levelMenuView.showBestTime(level, seconds)
+    levelMenuView.showBestScore(level, points)
   }
 
   listen(window, 'keydown', event => {
@@ -921,7 +894,7 @@ export function mountGame(root, rounds) {
     level.capitalTargets = level.places.flatMap(place => place.capitals)
     level.landmarks?.forEach(prepareLandmark)
   }
-  const levelMenuView = createLevelMenu(root, rounds, { onSelect: selectRound, bestTimeFor, formatTime, signal })
+  const levelMenuView = createLevelMenu(root, rounds, { onSelect: selectRound, bestScoreFor, signal })
 
   listen(backToMapButton, 'click', () => {
     showLevelMenu()
@@ -967,7 +940,6 @@ export function mountGame(root, rounds) {
     eventController.abort()
     resizeObserver.disconnect()
     cancelAnimationFrame(animationFrame)
-    timerFlash?.cancel()
     popupAnimation?.cancel()
   }
 }
