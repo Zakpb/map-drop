@@ -54,7 +54,7 @@ function startPractice(game, options) {
 }
 
 const text = (game, selector) => game.element(selector).textContent
-const place = game => game.element('#place').click()
+const place = game => game.keydown(' ')
 
 test('plays shapes, names, capitals, and point, river and lake landmarks to completion', context => {
   const game = mockGameDom(context)
@@ -66,7 +66,7 @@ test('plays shapes, names, capitals, and point, river and lake landmarks to comp
       lake: { name: 'Lake', polygons: [[rectangle(445, 285, 475, 315)]] },
     },
   })
-  assert.equal(text(game, '#activity'), 'Match the shapes')
+  assert.equal(text(game, '#activity'), 'Drop the shapes in')
   fallTo(game, 250)
   game.keydown(' ')
   assert.equal(text(game, '#activity'), 'Place the names')
@@ -157,7 +157,7 @@ test('a shape and a marker wrap to the top at their current horizontal position'
   assert.equal(text(game, '#miss-count'), '0')
 })
 
-test('held steering accelerates and touch fast-fall stops on pointer release', context => {
+test('held steering accelerates and board gestures steer, speed up, and place', context => {
   const game = mockGameDom(context)
   startPractice(game)
   const startX = piecePosition(game)[0]
@@ -175,18 +175,56 @@ test('held steering accelerates and touch fast-fall stops on pointer release', c
   assert.ok(Math.abs(beforeReversal - piecePosition(game)[0] - firstNudge) < 0.001)
   game.blur()
 
-  const down = game.touchButtons.ArrowDown
-  down.emit('pointerdown', { pointerId: 4 })
-  assert.equal(down.capturedPointer, 4)
+  const board = game.element('#board')
+  const touch = (type, clientX, clientY) => board.emit(type, { pointerType: 'touch', pointerId: 4, clientX, clientY })
+  const beforeSwipe = piecePosition(game)[0]
+  touch('pointerdown', 100, 100)
+  assert.equal(board.capturedPointer, 4)
+  touch('pointermove', 135, 102)
+  touch('pointerup', 135, 102)
+  game.advance(20)
+  assert.equal(piecePosition(game)[0], beforeSwipe + 35)
+  assert.equal(text(game, '#miss-count'), '0')
+
+  touch('pointerdown', 100, 100)
+  touch('pointermove', 103, 135)
   game.advance(300)
   const beforeFastFall = piecePosition(game)
   game.advance(20)
   const afterFastFall = piecePosition(game)
   assert.equal(afterFastFall[0], beforeFastFall[0])
   assert.ok(afterFastFall[1] - beforeFastFall[1] > 5)
-  down.emit('lostpointercapture')
+  touch('pointercancel', 103, 135)
   game.advance(20)
   assert.ok(Math.abs(piecePosition(game)[1] - afterFastFall[1] - 86 * 0.02) < 0.001)
+  assert.equal(text(game, '#miss-count'), '0')
+  fallTo(game, 250)
+  touch('pointerdown', 100, 100)
+  touch('pointerup', 102, 101)
+  assert.equal(text(game, '#activity'), 'Place the names')
+
+  game.resize(368, 480)
+  game.element('#start').click()
+  assert.equal(board.getAttribute('viewBox'), '0 -480 920 1200')
+  assert.equal(piecePosition(game)[1], -456)
+})
+
+test('touch rounds start and advance only in landscape', context => {
+  const game = mockGameDom(context)
+  game.setPortraitTouch(true)
+  startPractice(game)
+  assert.equal(text(game, '#activity'), 'Ready')
+  game.setPortraitTouch(false)
+  game.element('#start').click()
+  const position = piecePosition(game)
+  game.setPortraitTouch(true)
+  game.advance(1000)
+  place(game)
+  assert.deepEqual(piecePosition(game), position)
+  assert.equal(text(game, '#miss-count'), '0')
+  game.setPortraitTouch(false)
+  game.advance(20)
+  assert.ok(piecePosition(game)[1] > position[1])
 })
 
 test('Settings defaults to speed 3, saves preferences, and applies speed 5 to base falling', context => {
@@ -284,7 +322,7 @@ test('Expert Mode finishes a level that has boundaries and no capitals', context
   assert.equal(game.element('#expert-answer').hidden, true)
   assert.equal(text(game, '#activity'), 'Level complete')
   game.element('#start').click()
-  assert.equal(text(game, '#activity'), 'Match the shapes')
+  assert.equal(text(game, '#activity'), 'Drop the shapes in')
   assert.equal(game.element('#labels').children.length, 0)
 })
 
@@ -361,14 +399,14 @@ test('preview shortcut expires, stays unscored, and replay restores the score pa
   game.advance(1100)
   game.keydown('a')
   game.keydown('k')
-  assert.equal(text(game, '#activity'), 'Match the shapes')
+  assert.equal(text(game, '#activity'), 'Drop the shapes in')
   for (const key of ['z', 'a', 'k']) game.keydown(key)
   assert.equal(text(game, '#activity'), 'Board preview')
   assert.equal(game.element('#round-score').hidden, true)
   assert.equal(game.storage.size, 0)
   game.element('#start').click()
   assert.equal(game.element('#round-score').hidden, false)
-  assert.equal(text(game, '#activity'), 'Match the shapes')
+  assert.equal(text(game, '#activity'), 'Drop the shapes in')
 })
 
 test('keeps the higher score and stores a new best separately from legacy times', context => {
