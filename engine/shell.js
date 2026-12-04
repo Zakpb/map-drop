@@ -11,7 +11,7 @@ export const gameMarkup = `
     <button id="open-level-select" class="main-menu-option" type="button">
       <span class="cover-action-copy">
         <strong>Free Play</strong>
-        <span>Pick a region and beat your best time.</span>
+        <span>Pick a region and beat your best score.</span>
       </span>
     </button>
     <button id="open-settings" class="main-menu-option" type="button">
@@ -66,13 +66,11 @@ export const gameMarkup = `
       <div><kbd>Space</kbd> Place</div>
     </div>
     <button id="start" type="button">Start round</button>
-    <div class="map-sources" id="map-sources"></div>
   </section>
   <section class="game" aria-label="Map Drop game">
     <div class="game-header">
       <div id="round-score" class="round-score">
-        <span class="round-clock">Score time <strong id="adjusted-time">0:00</strong></span>
-        <span>Elapsed <strong id="elapsed-time">0:00</strong></span>
+        <span class="score-total">Score <strong id="score">0</strong></span>
         <span>Misses <strong id="miss-count">0</strong></span>
       </div>
       <span id="activity">Ready</span>
@@ -97,7 +95,12 @@ export const gameMarkup = `
         <path/>
         <text y="-28"></text>
       </g>
-      <text id="miss-popup" aria-hidden="true"></text>
+      <g id="score-popup-position" aria-hidden="true">
+        <g id="score-popup">
+          <rect x="-27" y="-15" width="54" height="30" rx="6"/>
+          <text y="7"></text>
+        </g>
+      </g>
     </svg>
     <form id="expert-answer" class="expert-answer" hidden>
       <label id="expert-question" for="expert-response"></label>
@@ -108,7 +111,6 @@ export const gameMarkup = `
       <p id="expert-answer-feedback" role="status"></p>
     </form>
     </div>
-    <div id="feedback" role="status">Press Start round or Space to begin.</div>
     <div class="touch" aria-label="On-screen controls">
       <button type="button" data-steer="ArrowLeft" aria-label="Steer left">&larr;</button>
       <button type="button" id="place">Place</button>

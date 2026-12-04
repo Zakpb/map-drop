@@ -4,17 +4,17 @@ function pathData(polygons) {
   return polygons.flat().map(ring => `M${ring.join('L')}Z`).join('')
 }
 
-export function createLevelMenu(root, rounds, { onSelect, bestTimeFor, formatTime, signal }) {
+export function createLevelMenu(root, rounds, { onSelect, bestScoreFor, signal }) {
   const levelCardList = root.querySelector('#level-list')
   const practiceLevels = root.querySelector('#practice-levels')
   const atlasMenus = new Map()
-  const bestTimeDisplays = new Map()
+  const bestScoreDisplays = new Map()
   const levelMenuEntries = new Map()
   const listen = (element, event, handler) => element.addEventListener(event, handler, { signal })
 
-  function showBestTime(display, seconds) {
-    display.hidden = seconds === null
-    display.textContent = seconds === null ? '' : `Best ${formatTime(seconds)}`
+  function showBestScore(display, points) {
+    display.hidden = points === null
+    display.textContent = points === null ? '' : `Best ${points} pts`
   }
 
   function createAtlasPreview(level) {
@@ -142,11 +142,11 @@ export function createLevelMenu(root, rounds, { onSelect, bestTimeFor, formatTim
       caption.className = 'atlas-caption'
       const details = document.createElement('span')
       details.className = 'atlas-details'
-      const bestTime = document.createElement('span')
-      bestTime.className = 'atlas-best'
-      showBestTime(bestTime, bestTimeFor(level))
-      bestTimeDisplays.set(level, bestTime)
-      details.append(detail, bestTime)
+      const bestScore = document.createElement('span')
+      bestScore.className = 'atlas-best'
+      showBestScore(bestScore, bestScoreFor(level))
+      bestScoreDisplays.set(level, bestScore)
+      details.append(detail, bestScore)
       caption.append(title, details)
       if (level.atlas) {
         button.append(caption)
@@ -174,9 +174,9 @@ export function createLevelMenu(root, rounds, { onSelect, bestTimeFor, formatTim
         }
       }
     },
-    showBestTime(level, seconds) {
-      const display = bestTimeDisplays.get(level)
-      if (display) showBestTime(display, seconds)
+    showBestScore(level, points) {
+      const display = bestScoreDisplays.get(level)
+      if (display) showBestScore(display, points)
     },
     focusLevel(level) {
       const entry = levelMenuEntries.get(level)
