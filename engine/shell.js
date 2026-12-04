@@ -68,6 +68,7 @@ export const gameMarkup = `
     <button id="start" type="button">Start round</button>
   </section>
   <section class="game" aria-label="Map Drop game">
+    <p class="rotate-to-play">Rotate your phone to play</p>
     <div class="game-header">
       <div id="round-score" class="round-score">
         <span class="score-total">Score <strong id="score">0</strong></span>
@@ -110,12 +111,6 @@ export const gameMarkup = `
       </div>
       <p id="expert-answer-feedback" role="status"></p>
     </form>
-    </div>
-    <div class="touch" aria-label="On-screen controls">
-      <button type="button" data-steer="ArrowLeft" aria-label="Steer left">&larr;</button>
-      <button type="button" id="place">Place</button>
-      <button type="button" data-steer="ArrowRight" aria-label="Steer right">&rarr;</button>
-      <button type="button" data-steer="ArrowDown" aria-label="Fall faster">&darr;</button>
     </div>
   </section>
 </div>

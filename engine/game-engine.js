@@ -20,6 +20,7 @@ export function mountGame(root, rounds) {
   const launchLine = board.querySelector('.launch-line')
   let boardLeft = 0
   let boardRight = baseBoardWidth
+  let boardTop = 0
   let insetOffsetX = 0
   let insetOffsetY = 0
   const placeLayer = root.querySelector('#map')
@@ -46,6 +47,7 @@ export function mountGame(root, rounds) {
   const roadTripProgress = root.querySelector('#road-trip-progress')
   const roadTripButtonTitle = root.querySelector('#road-trip-button-title')
   const gameView = root.querySelector('#level')
+  const portraitTouch = window.matchMedia('(pointer: coarse) and (orientation: portrait)')
   const backToMapButton = root.querySelector('#back')
   const sessionBestScores = new Map()
   const tripLevels = rounds.filter(level => level.menuStyle !== 'compact')
@@ -78,6 +80,7 @@ export function mountGame(root, rounds) {
   const fallingMarkerLabel = fallingMarker.querySelector('text')
   const progressBar = root.querySelector('.segments')
   const pressedKeys = new Set()
+  let boardGesture
   const completionKeys = 'zak'
   const completionWindowMs = 1000
   let completionKeyIndex = 0
@@ -186,6 +189,7 @@ export function mountGame(root, rounds) {
 
   function clearMovement() {
     pressedKeys.clear()
+    boardGesture = undefined
     steeringDirection = 0
     steeringHeldSeconds = 0
     fastFallHeldSeconds = 0
@@ -417,7 +421,7 @@ export function mountGame(root, rounds) {
     const target = phaseTargets[targetIndex]
     if (phase !== 'shape') {
       pieceX = target.spawn + (target.inInset ? insetOffsetX : 0)
-      pieceY = markerSpawnY
+      pieceY = boardTop + markerSpawnY
       fallingMarkerLabel.textContent = target.name
       fallingMarker.classList.toggle('capital-piece', phase === 'capital')
       fallingMarker.classList.toggle('landmark-piece', phase === 'landmark')
@@ -429,7 +433,7 @@ export function mountGame(root, rounds) {
       fallingLabelHalfWidth = fallingMarkerLabel.getComputedTextLength() / 2 + 8
     } else {
       pieceX = target.spawn + (target.inInset ? insetOffsetX : 0) - target.width / 2
-      pieceY = shapeSpawnY
+      pieceY = boardTop + shapeSpawnY
       fallingShape.setAttribute('d', pathData(target.piece))
       fallingShape.setAttribute('fill', target.color)
     }
@@ -465,14 +469,18 @@ export function mountGame(root, rounds) {
   function updateBoardViewport() {
     if (!activeRound || gameView.hidden) return
     const viewportSize = board.getBoundingClientRect()
-    if (!viewportSize.height) return
+    if (!viewportSize.width || !viewportSize.height) return
     const visibleWidth = Math.max(baseBoardWidth, Math.floor(viewportSize.width / viewportSize.height * boardHeight))
+    const visibleHeight = Math.max(boardHeight, Math.floor(viewportSize.height / viewportSize.width * baseBoardWidth))
+    boardTop = boardHeight - visibleHeight
     boardLeft = (baseBoardWidth - visibleWidth) / 2
     boardRight = boardLeft + visibleWidth
-    board.setAttribute('viewBox', `${boardLeft} 0 ${visibleWidth} ${boardHeight}`)
+    board.setAttribute('viewBox', `${boardLeft} ${boardTop} ${visibleWidth} ${visibleHeight}`)
     grid.setAttribute('x', boardLeft)
+    grid.setAttribute('y', boardTop)
     grid.setAttribute('width', visibleWidth)
-    launchLine.setAttribute('d', `M${boardLeft} 110H${boardRight}`)
+    grid.setAttribute('height', visibleHeight)
+    launchLine.setAttribute('d', `M${boardLeft} ${boardTop + 110}H${boardRight}`)
 
     const inset = activeRound.inset
     const canDockInset = inset?.dockY != null && -boardLeft >= inset.size + 5
@@ -512,6 +520,7 @@ export function mountGame(root, rounds) {
   }
 
   function startRound() {
+    if (portraitTouch.matches) return
     returnToTripAtMs = null
     showRound()
     resetScore()
@@ -519,7 +528,7 @@ export function mountGame(root, rounds) {
     phaseTargets = shuffle(activeRound.places)
     phase = 'shape'
     startButton.textContent = 'Restart round'
-    roundStatus.textContent = 'Match the shapes'
+    roundStatus.textContent = `Drop the ${activeRound.piecePlural ?? 'shapes'} in`
     updateProgress()
     spawnPiece()
   }
@@ -584,7 +593,7 @@ export function mountGame(root, rounds) {
       if (!startLandmarkPhase()) completeRound()
       return
     }
-    roundStatus.textContent = 'Match the shapes'
+    roundStatus.textContent = `Drop the ${activeRound.piecePlural ?? 'shapes'} in`
     spawnPiece()
   }
 
@@ -613,7 +622,7 @@ export function mountGame(root, rounds) {
     missCountDisplay.textContent = String(misses)
     popupAnimation?.cancel()
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    popupPosition.setAttribute('transform', `translate(${Math.max(boardLeft + 30, Math.min(boardRight - 30, x))} ${Math.max(37, Math.min(boardHeight - 15, y - 14))})`)
+    popupPosition.setAttribute('transform', `translate(${Math.max(boardLeft + 30, Math.min(boardRight - 30, x))} ${Math.max(boardTop + 37, Math.min(boardHeight - 15, y - 14))})`)
     scorePopup.classList.toggle('score-loss', points < 0)
     popupValue.textContent = points < 0 ? `?${-points}` : `+${points}`
     popupAnimation = scorePopup.animate(reducedMotion
@@ -738,7 +747,7 @@ export function mountGame(root, rounds) {
   }
 
   function placePiece() {
-    if (expertAnswerKind) return
+    if (expertAnswerKind || portraitTouch.matches) return
     if (phase === 'ready' || phase === 'complete') {
       startRound()
       return
@@ -801,6 +810,12 @@ export function mountGame(root, rounds) {
     spawnPiece()
   }
 
+  function movePieceHorizontally(distance) {
+    const minX = boardLeft + (phase === 'shape' ? 8 : 20)
+    const maxX = boardRight - (phase === 'shape' ? phaseTargets[targetIndex].width + 8 : 20)
+    pieceX = Math.min(maxX, Math.max(minX, pieceX + distance))
+  }
+
   function animate(now) {
     const frameSeconds = Math.min((now - lastFrameAtMs) / 1000, 0.05)
     lastFrameAtMs = now
@@ -809,22 +824,20 @@ export function mountGame(root, rounds) {
       if (!levelMenuView.focusLevel(nextTripLevel())) selectedLevelButton.focus()
     }
 
-    if (phase !== 'ready' && phase !== 'complete' && !expertAnswerKind) {
+    if (!portraitTouch.matches && phase !== 'ready' && phase !== 'complete' && !expertAnswerKind) {
       const direction = Number(pressedKeys.has('ArrowRight')) - Number(pressedKeys.has('ArrowLeft'))
       if (direction !== steeringDirection) steeringHeldSeconds = 0
       steeringDirection = direction
       steeringHeldSeconds = direction ? steeringHeldSeconds + frameSeconds : 0
       const steeringSpeed = Math.min(560, 110 + 820 * steeringHeldSeconds)
-      const minX = boardLeft + (phase === 'shape' ? 8 : 20)
-      const maxX = boardRight - (phase === 'shape' ? phaseTargets[targetIndex].width + 8 : 20)
-      pieceX = Math.min(maxX, Math.max(minX, pieceX + direction * steeringSpeed * frameSeconds))
-      const fastFall = pressedKeys.has('ArrowDown')
+      movePieceHorizontally(direction * steeringSpeed * frameSeconds)
+      const fastFall = pressedKeys.has('ArrowDown') || boardGesture?.fastFall
       fastFallHeldSeconds = fastFall ? fastFallHeldSeconds + frameSeconds : 0
       const baseFallSpeed = fallSpeeds[playerSettings.dropSpeed - 1]
       const fallSpeed = baseFallSpeed + (fastFall ? Math.min(354, 44 + 580 * fastFallHeldSeconds) : 0)
       pieceY += fallSpeed * frameSeconds
       if (pieceY >= boardHeight) {
-        pieceY = phase === 'shape' ? shapeSpawnY : markerSpawnY
+        pieceY = boardTop + (phase === 'shape' ? shapeSpawnY : markerSpawnY)
       }
       drawPiece()
     }
@@ -858,7 +871,7 @@ export function mountGame(root, rounds) {
   }
 
   listen(window, 'keydown', event => {
-    if (gameView.hidden || event.target?.closest?.('input')) return
+    if (gameView.hidden || portraitTouch.matches || event.target?.closest?.('input')) return
     handleCompletionKeys(event)
     if (event.code === 'Space' && !event.target.closest?.('button')) {
       event.preventDefault()
@@ -870,6 +883,7 @@ export function mountGame(root, rounds) {
     }
   })
   listen(window, 'keyup', event => releaseMovement(event.key))
+  listen(portraitTouch, 'change', clearMovement)
   listen(window, 'blur', () => {
     clearMovement()
     completionKeyIndex = 0
@@ -878,15 +892,40 @@ export function mountGame(root, rounds) {
     startRound()
     startButton.blur()
   })
-  listen(root.querySelector('#place'), 'click', placePiece)
   listen(expertAnswerForm, 'submit', submitExpertAnswer)
 
-  for (const button of root.querySelectorAll('[data-steer]')) {
-    listen(button, 'pointerdown', event => {
-      button.setPointerCapture(event.pointerId)
-      pressedKeys.add(button.dataset.steer)
+  const gestureThreshold = 10
+  listen(board, 'pointerdown', event => {
+    if (event.pointerType !== 'touch' || portraitTouch.matches || boardGesture || expertAnswerKind) return
+    board.setPointerCapture(event.pointerId)
+    boardGesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, lastX: event.clientX }
+  })
+  listen(board, 'pointermove', event => {
+    if (boardGesture?.id !== event.pointerId) return
+    const dx = event.clientX - boardGesture.startX
+    const dy = event.clientY - boardGesture.startY
+    if (!boardGesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= gestureThreshold) {
+      boardGesture.axis = Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'vertical'
+    }
+    if (boardGesture.axis === 'horizontal' && phase !== 'ready' && phase !== 'complete') {
+      const { width } = board.getBoundingClientRect()
+      if (width) movePieceHorizontally((event.clientX - boardGesture.lastX) * (boardRight - boardLeft) / width)
+      boardGesture.lastX = event.clientX
+    }
+    boardGesture.fastFall = boardGesture.axis === 'vertical' && dy >= gestureThreshold
+  })
+  listen(board, 'pointerup', event => {
+    if (boardGesture?.id !== event.pointerId) return
+    const tap = !boardGesture.axis && Math.max(
+      Math.abs(event.clientX - boardGesture.startX), Math.abs(event.clientY - boardGesture.startY),
+    ) < gestureThreshold
+    boardGesture = undefined
+    if (tap) placePiece()
+  })
+  for (const eventType of ['pointercancel', 'lostpointercapture']) {
+    listen(board, eventType, event => {
+      if (boardGesture?.id === event.pointerId) boardGesture = undefined
     })
-    listen(button, 'lostpointercapture', () => releaseMovement(button.dataset.steer))
   }
 
   for (const level of rounds) {
