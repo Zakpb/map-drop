@@ -1,0 +1,102 @@
+Map Drop third-party notices
+
+Map and design assets
+----------------------
+U.S. Atlas v3, states-10m, derived from the U.S. Census Bureau's 2017
+cartographic boundary files. Source: https://github.com/topojson/us-atlas
+The ISC license and copyright notice ship in us-atlas-license.txt.
+
+Natural Earth 1:10m Lakes and Reservoirs and Rivers and Lake Centerlines
+are public-domain data. Map Drop includes selected and simplified geometry.
+https://www.naturalearthdata.com/about/terms-of-use/
+
+The Debug Board's legacy boundary outlines were credited to the 2024 U.S.
+Census cartographic boundary files in the original prototype. The exact input
+file and conversion history are unverified. Confirm the source or replace the
+outlines with documented data before a commercial release.
+https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html
+
+VT323 was created by the VT323 Project Authors and is distributed under
+the SIL Open Font License 1.1. Its full notice ships in vt323-license.txt.
+Source: https://github.com/google/fonts/tree/main/ofl/vt323
+
+The decorative road atlas cover was generated with OpenAI ImageGen for
+Map Drop. It is an original project asset and is separate from the gameplay
+map data. The CSS uses available system fonts and ships no system font files.
+
+Development tools
+-----------------
+Vite is a development and build dependency (MIT). The versions and licenses
+of its transitive packages are recorded in package-lock.json. Upstream
+notices are included with the installed tool packages.
+Source: https://github.com/vitejs/vite
+
+Runtime software
+----------------
+
+polygon-clipping 0.15.7 (MIT)
+https://github.com/mfogel/polygon-clipping
+
+The MIT License (MIT)
+
+Copyright (c) 2018 Mike Fogel <mike@fogel.ca> - covers everything not specially attributed to others below.
+
+Copyright (c) 2016 Alexander Milevski <info@w8r.name> - covers all portions originally part of github:w8r/martinez, from which this project was forked on Febuary 2, 2018.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+splaytree 3.2.4 (MIT)
+https://github.com/w8r/splay-tree
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Alexander Milevski <info@w8r.name>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+robust-predicates 3.0.3 (Unlicense)
+https://github.com/mourner/robust-predicates
+
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org>
