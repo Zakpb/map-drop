@@ -80,12 +80,8 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
   const root = createElement('main')
   const element = selector => root.querySelector(selector)
   const browser = createElement('window')
-  const touchButtons = Object.fromEntries(['ArrowLeft', 'ArrowRight', 'ArrowDown'].map(key => {
-    const button = createElement('button')
-    button.dataset = { steer: key }
-    return [key, button]
-  }))
-  root.querySelectorAll = () => Object.values(touchButtons)
+  const portraitTouch = createElement('media-query')
+  portraitTouch.matches = false
   Object.defineProperty(root, 'innerHTML', {
     set() {
       root.selectors.clear()
@@ -98,7 +94,7 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
   }
-  browser.matchMedia = () => ({ matches: false })
+  browser.matchMedia = query => query.includes('orientation: portrait') ? portraitTouch : { matches: false }
 
   const globals = {
     window: browser,
@@ -122,13 +118,17 @@ export function mockGameDom(context, { storage = new Map(), width = 920, height 
   context.mock.method(performance, 'now', () => currentTime)
 
   return {
-    root, element, storage, touchButtons, focusTracker,
+    root, element, storage, focusTracker,
     keydown: (key, options = {}) => browser.emit('keydown', {
       key, code: key === ' ' ? 'Space' : key, timeStamp: currentTime,
       target: root, preventDefault() {}, ...options,
     }),
     keyup: key => browser.emit('keyup', { key }),
     blur: () => browser.emit('blur'),
+    setPortraitTouch(matches) {
+      portraitTouch.matches = matches
+      portraitTouch.emit('change')
+    },
     get animationScheduled() { return Boolean(nextFrame) },
     get watchingResize() { return Boolean(onResize) },
     get keyboardListenerAttached() { return browser.listeners.has('keydown') },

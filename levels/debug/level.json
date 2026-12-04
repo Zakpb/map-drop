@@ -4,6 +4,7 @@
   "title": "Debug Board",
   "summary": "Three-state test board",
   "pieceName": "state",
+  "piecePlural": "states",
   "labelStyle": "large",
   "ids": [
     "OR",
